@@ -57,7 +57,7 @@ const Race = {
     this.maxDrift = 0; this.driftSum = 0; this.airSum = 0; this.airT = 0; this.usedGadget = false;
     this.lastWrenchLow = false; this.edgeCd = 0; this.shake = 0; this.t = 0; this.over = false; this.wreck = null;
     this.circuits = new Set([this.circuitAt(0)]);
-    this.mudT = 0; this.windT = 3; this.wind = 0;
+    this.mudT = 0; this.windT = 3; this.wind = 0; this.onRamp = false; this.medalIdx = 0;
     this.gadget = { id: this.equip.gadget, state: this.equip.gadget === 'flag' ? 'none' : 'ready', t: 0 };
     this.nextS = 45; this.nextWrench = 110 + Math.random() * 40; this.nextRamp = 120 + Math.random() * 60; this.nextBolts = 30;
     this.newSkills = [];
@@ -67,6 +67,8 @@ const Race = {
     if (this.tut) this.nextS = 330; // obstacles normals després del tutorial
     this.active = true;
     UI.tutorialHint(null);
+    // Arcs a la carretera a cada medalla (per veure quan s'acosta)
+    MODES[this.mode].medals.forEach((m, i) => this.addObj('deco', 'arch_' + this.mode + i, m, 0, { build: () => buildArch(MEDAL_NAMES[i].toUpperCase() + ' · ' + m + ' m', MEDAL_COLORS[i]) }));
     this.spawnAhead();
   },
 
@@ -92,8 +94,8 @@ const Race = {
     o.mesh = null;
   },
   addObj(kind, type, s, x, extra) {
-    const key = kind === 'obs' ? type : kind;
-    const build = kind === 'bolt' ? buildBolt : kind === 'wrench' ? buildWrench : () => buildObstacle(type);
+    const key = kind === 'obs' || kind === 'deco' ? type : kind;
+    const build = extra && extra.build ? extra.build : kind === 'bolt' ? buildBolt : kind === 'wrench' ? buildWrench : () => buildObstacle(type);
     const def = kind === 'obs' ? OBSTACLES[type] : { w: 1, l: 1 };
     const o = Object.assign({ kind, type, key, s, x, h: 0, w: def.w, l: def.l, def, state: 'idle', passed: false, hit: false, vs: 0, vx: 0 }, extra || {});
     o.mesh = this.getMesh(key, build);
@@ -282,7 +284,11 @@ const Race = {
     this.x += Math.sin(this.yaw) * this.v * dt;
     this.s += Math.cos(this.yaw) * this.v * dt;
     // Salt
-    if (this.air > 0 || this.vy > 0) {
+    if (this.onRamp) {
+      // Si surt de la rampa pel costat, cau
+      if (!this.objs.some((o) => o.type === 'ramp' && !o.used && Math.abs(o.s - this.s) < o.l / 2 + 0.3 && Math.abs(o.x - this.x) < o.w / 2 + 0.2)) this.onRamp = false;
+    }
+    if (!this.onRamp && (this.air > 0 || this.vy > 0)) {
       this.vy -= TUNING.gravity * dt;
       this.air += this.vy * dt;
       this.airT += dt;
@@ -319,6 +325,15 @@ const Race = {
     this.tutorialUpdate(dt);
     Road.update(this.s);
 
+    // --- Medalles en ruta
+    const meds = MODES[this.mode].medals;
+    if (this.medalIdx < 3 && this.s >= meds[this.medalIdx]) {
+      UI.toast('Medalla de ' + MEDAL_NAMES[this.medalIdx] + '!', ['#e0a36a', '#e6ebf2', '#ffcf3a'][this.medalIdx], true);
+      Sfx.medal();
+      const p = Road.world(this.s + 4, this.x, 3);
+      this.fx.burst(40, p, 4, Object.assign(this.carVel(0.9), { color: PALETTE_CONFETTI, life: 2.5, size: 0.14, spd: 6, up: 5, g: 4, drag: 1 }));
+      this.medalIdx++;
+    }
     // --- Puntuació, fantasma i estadístiques
     this.score = Math.floor(this.s) + Math.floor(this.style);
     this.ghostT += dt;
@@ -481,7 +496,7 @@ const Race = {
       this.placeObj(o);
 
       const dsv = o.s - this.s, dx = o.x - this.x;
-      if (Math.abs(dsv) > 8) continue;
+      if (o.kind === 'deco' || Math.abs(dsv) > 8) continue;
       // Recollibles
       if (o.kind === 'bolt' || o.kind === 'wrench') {
         if (Math.abs(dsv) < 1.4 && Math.abs(dx) < 1.3 && Math.abs(this.air + 0.8 - o.h) < 1.6) this.collect(o);
@@ -490,11 +505,17 @@ const Race = {
       const overl = Math.abs(dsv) < o.l / 2 + hl && Math.abs(dx) < o.w / 2 + hw;
       const soft = o.def.soft;
       if (soft === 'ramp') {
-        if (overl && this.air <= 0.05 && dsv < 0.5 && !o.used) {
-          o.used = true;
-          this.vy = Math.min(10, this.v * TUNING.jumpFactor); this.air = 0.05; this.airT = 0;
-          Sfx.jump(); UI.toast('Rampa!', '#d39a5a');
+        // L'andròmina puja per la rampa i surt disparada pel cantell alt
+        const onTop = Math.abs(dx) < o.w / 2 + 0.2;
+        const u = (o.l / 2 - dsv) / o.l; // 0 = començament baix, 1 = cantell alt
+        if (onTop && !o.used && u > 0 && u < 1 && this.vy <= 0 && this.air <= 0.9 * u + 0.15) {
+          this.onRamp = true;
+          this.air = 0.9 * u; this.vy = 0;
           if (this.drifting) this.endDrift();
+        } else if (onTop && !o.used && u >= 1 && this.onRamp) {
+          o.used = true; this.onRamp = false;
+          this.air = 0.9; this.vy = Math.min(10, this.v * TUNING.jumpFactor); this.airT = 0;
+          Sfx.jump(); UI.toast('Rampa!', '#d39a5a');
         }
         continue;
       }
@@ -727,4 +748,5 @@ const Race = {
     this.lines.update(dt, cam, this.v, (this.v - 20) / 14);
   }
 };
+const MEDAL_COLORS = ['#d08a4a', '#c9d1dc', '#ffcf3a'];
 const PALETTE_CONFETTI = [0xe8423f, 0xffcf3a, 0x2f7fd8, 0x3fb26b, 0xff6fae, 0xff8a2a];

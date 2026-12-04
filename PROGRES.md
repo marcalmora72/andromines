@@ -1,10 +1,10 @@
 # PROGRÉS
-**Última sessió:** 2026-12-04 · v0.1 (primera versió jugable 3D)
+**Última sessió:** 2026-12-04 · v0.2
 
-**Funciona:** menú amb rètols, taller 3D giratori, botiga i equipament, 6 secrets amb progrés i avís festiu, 3 circuits + Travessia amb transició d'ambient i so, obstacles per circuit, derrapada, rampes, Near Miss, claus, gadgets (extintor, botzina, turbina, campana), integritat i desmuntatge final, resultats, medalles, top 3, fantasma, tutorial, pausa, silenci, vertical i apaïsat.
+**Funciona:** tot el de la v0.1 (menú, taller, botiga, secrets, 3 circuits + Travessia, derrapada, gadgets, medalles, top 3, fantasma, tutorial) i, des de la v0.2: models arrodonits amb il·luminació per píxel i ombres llargues del paisatge; rampes orientades bé (s'hi puja i se salta pel cantell alt); barra de progrés amb medalles i rècord, i arcs a la carretera a cada medalla.
 
-**A mig fer / no verificat:** sensació de control i rendiment en mòbils reals; equilibri de dificultat i economia (provat només amb pilot automàtic).
+**A mig fer / no verificat:** sensació de control i rendiment en mòbils reals; equilibri de dificultat i economia.
 
-**Assets provisionals:** cap (tot procedural).
+**Decisió oberta:** pista infinita (actual) o meta a la medalla d'Or.
 
-**Pròxim pas exacte:** que l'usuari jugui al mòbil i a l'ordinador i digui què ajustar (velocitat, danys, preus).
+**Pròxim pas exacte:** comentaris de l'usuari sobre la v0.2.

@@ -1,31 +1,44 @@
 // ===== Models low-poly procedurals (Three.js) =====
 const M = {
-  cache: {},
-  // Geometria amb normals planes (aspecte low-poly)
-  flat(g) { const f = g.index ? g.toNonIndexed() : g; f.computeVertexNormals(); return f; },
-  // Material Lambert amb ombrejat pla, compartit per color
+  cache: {}, geo: {},
+  // Material amb il·luminació per píxel (aspecte modelat i suau)
   mat(color, opts) {
     const key = color + (opts ? JSON.stringify(opts) : '');
-    if (!this.cache[key]) this.cache[key] = new THREE.MeshLambertMaterial(Object.assign({ color }, opts || {}));
+    if (!this.cache[key]) this.cache[key] = new THREE.MeshPhongMaterial(Object.assign({ color, shininess: 12, specular: 0x1a1a1a }, opts || {}));
     return this.cache[key];
   },
+  // Caixa amb cantells arrodonits (reutilitza la geometria)
+  rgeo(w, h, d, r) {
+    const key = [w, h, d, r].map((v) => v.toFixed(3)).join('_');
+    if (this.geo[key]) return this.geo[key];
+    const s = new THREE.Shape(), e = 0.0001, ww = w - r * 2, hh = h - r * 2;
+    s.absarc(e, e, e, -Math.PI / 2, -Math.PI, true);
+    s.absarc(e, hh - e * 2, e, Math.PI, Math.PI / 2, true);
+    s.absarc(ww - e * 2, hh - e * 2, e, Math.PI / 2, 0, true);
+    s.absarc(ww - e * 2, e, e, 0, -Math.PI / 2, true);
+    const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.001, d - r * 2), bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: r - e, bevelThickness: r, curveSegments: 3 });
+    g.center();
+    return (this.geo[key] = g);
+  },
   box(w, h, d, color, x, y, z) {
-    const m = new THREE.Mesh(this.flat(new THREE.BoxGeometry(w, h, d)), this.mat(color));
+    const mn = Math.min(w, h, d);
+    const geo = mn >= 0.3 ? this.rgeo(w, h, d, Math.min(0.28, mn * 0.18)) : new THREE.BoxGeometry(w, h, d);
+    const m = new THREE.Mesh(geo, this.mat(color));
     m.position.set(x || 0, y || 0, z || 0);
     return m;
   },
   cyl(rt, rb, h, seg, color, x, y, z) {
-    const m = new THREE.Mesh(this.flat(new THREE.CylinderGeometry(rt, rb, h, seg)), this.mat(color));
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg >= 8 ? Math.max(seg, 18) : seg), this.mat(color));
     m.position.set(x || 0, y || 0, z || 0);
     return m;
   },
   sphere(r, color, x, y, z, detail) {
-    const m = new THREE.Mesh(this.flat(new THREE.IcosahedronGeometry(r, detail || 0)), this.mat(color));
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, Math.max(2, detail || 0)), this.mat(color));
     m.position.set(x || 0, y || 0, z || 0);
     return m;
   },
   cone(r, h, seg, color, x, y, z) {
-    const m = new THREE.Mesh(this.flat(new THREE.ConeGeometry(r, h, seg)), this.mat(color));
+    const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, seg >= 7 ? Math.max(seg, 12) : seg), this.mat(color));
     m.position.set(x || 0, y || 0, z || 0);
     return m;
   }
@@ -40,7 +53,7 @@ function mergeColored(root) {
     if (!o.isMesh) return;
     let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     g.applyMatrix4(o.matrixWorld);
-    g.computeVertexNormals();
+    if (!g.attributes.normal) g.computeVertexNormals();
     c.copy(o.material.color);
     const p = g.attributes.position.array, n = g.attributes.normal.array;
     for (let i = 0; i < p.length; i += 3) {
@@ -55,7 +68,7 @@ function mergeColored(root) {
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   return geo;
 }
-const VCOLOR_MAT = () => M.cache.__vc || (M.cache.__vc = new THREE.MeshLambertMaterial({ vertexColors: true }));
+const VCOLOR_MAT = () => M.cache.__vc || (M.cache.__vc = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 10, specular: 0x151515 }));
 
 // ---------- Andròmina ----------
 // Retorna {root, body, wheels[], pilot{}, gadget{}, fx{}}
@@ -329,7 +342,7 @@ function buildObstacle(type) {
       shape.moveTo(-1.6, 0); shape.lineTo(1.6, 0); shape.lineTo(-1.6, 0.9); shape.closePath();
       const geo = new THREE.ExtrudeGeometry(shape, { depth: 3.4, bevelEnabled: false });
       const m = new THREE.Mesh(geo, M.mat(0xd39a5a));
-      m.rotation.y = Math.PI / 2; m.position.set(-1.7, 0, 0);
+      m.rotation.y = -Math.PI / 2; m.position.set(1.7, 0, 0); // la part baixa mira cap al jugador
       g.add(m);
       for (let i = 0; i < 4; i++) { const s = M.box(3.42, 0.03, 0.08, 0x8d5a2b, 0, 0.12 + i * 0.22, 1.2 - i * 0.78); s.rotation.x = 0.27; g.add(s); }
       add(M.box(3.4, 0.1, 0.12, 0xffcf3a, 0, 0.9, -1.6));
@@ -356,5 +369,29 @@ function buildWrench() {
   // Halo verd per distingir-la
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.06, 4, 16), new THREE.MeshBasicMaterial({ color: 0x5dff9a }));
   g.add(ring);
+  return g;
+}
+
+// Arc de medalla que travessa la carretera, amb pancarta pintada
+function buildArch(label, color) {
+  const g = new THREE.Group();
+  const span = TUNING.roadHalf + 1.4;
+  for (const x of [-span, span]) {
+    g.add(M.cyl(0.18, 0.22, 6.2, 12, 0x8d5a2b, x, 3.1, 0));
+    g.add(M.sphere(0.32, color, x, 6.4, 0));
+  }
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 128;
+  const x = cv.getContext('2d');
+  x.fillStyle = color; x.fillRect(0, 0, 1024, 128);
+  x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(0, 108, 1024, 20);
+  for (let i = 0; i < 32; i++) { x.fillStyle = i % 2 ? '#2a1a12' : '#fff4dd'; x.fillRect(i * 32, 0, 32, 10); }
+  x.fillStyle = '#2a1a12'; x.font = 'bold 72px "Lilita One", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(label, 512, 66);
+  const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
+  const ban = new THREE.Mesh(new THREE.PlaneGeometry(span * 2, 1.4), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+  ban.position.set(0, 5.4, 0); g.add(ban);
+  // Banderoles sota la pancarta
+  const cols = [0xe8423f, 0xffcf3a, 0x2f7fd8, 0x3fb26b, 0xff8a2a];
+  for (let i = 0; i < 14; i++) { const f = M.cone(0.25, 0.5, 3, cols[i % 5], -span + 0.6 + i * (span * 2 - 1.2) / 13, 4.45, 0); f.rotation.x = Math.PI; f.scale.z = 0.3; g.add(f); }
   return g;
 }

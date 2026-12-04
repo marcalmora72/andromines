@@ -127,10 +127,19 @@ const UI = {
     const m = r.mult();
     $('hMult').textContent = m > 1 ? '×' + m : '';
     // Propera medalla
+    // Barra de progrés: medalles i rècord, perquè es vegi quant queda
     const med = MODES[r.mode].medals;
+    const rec = ((Save.data.records[r.mode] || [])[0] || {}).m || 0;
     const nx = med.findIndex((x) => r.s < x);
-    $('hMedal').textContent = nx >= 0 ? MEDAL_NAMES[nx] + ' a ' + med[nx] + ' m' : 'Or aconseguit!';
-    $('hMedal').className = 'medalline m' + (nx >= 0 ? nx : 2);
+    const goal = nx >= 0 ? med[2] : Math.max(rec, r.s, med[2]) * 1.15;
+    $('hProgFill').style.width = clamp(r.s / goal * 100, 0, 100).toFixed(1) + '%';
+    document.querySelectorAll('#hProg .mk').forEach((el, i) => {
+      if (i < 3) { el.style.left = (med[i] / goal * 100) + '%'; el.classList.toggle('got', r.s >= med[i]); }
+      else { el.hidden = !rec; el.style.left = clamp(rec / goal * 100, 0, 100) + '%'; }
+    });
+    if (nx >= 0) $('hMedal').textContent = 'Falten ' + Math.ceil(med[nx] - r.s) + ' m per ' + (nx === 0 ? 'al Bronze' : nx === 1 ? 'a la Plata' : 'a l\'Or');
+    else $('hMedal').textContent = rec > r.s ? 'Or! Falten ' + Math.ceil(rec - r.s) + ' m per al rècord' : 'Or i rècord! Continua!';
+    $('hMedal').className = 'm' + (nx >= 0 ? nx : 2);
     // Fantasma
     const gd = $('hGhost');
     if (r.ghostDelta == null) gd.hidden = true; else { gd.hidden = false; const d = Math.round(r.ghostDelta); gd.textContent = 'Fantasma ' + (d >= 0 ? '+' : '') + d + ' m'; gd.className = d >= 0 ? 'ahead' : 'behind'; }

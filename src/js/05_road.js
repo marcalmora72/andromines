@@ -185,9 +185,9 @@ const Road = {
     this.rnd = seeded(seed);
     if (!this.mats) {
       this.mats = {
-        asphalt: new THREE.MeshLambertMaterial({ map: makeRoadTexture('asphalt') }),
-        dirt: new THREE.MeshLambertMaterial({ map: makeRoadTexture('dirt') }),
-        cobbles: new THREE.MeshLambertMaterial({ map: makeRoadTexture('cobbles') }),
+        asphalt: new THREE.MeshPhongMaterial({ map: makeRoadTexture('asphalt'), shininess: 6, specular: 0x111111 }),
+        dirt: new THREE.MeshPhongMaterial({ map: makeRoadTexture('dirt'), shininess: 2, specular: 0x080808 }),
+        cobbles: new THREE.MeshPhongMaterial({ map: makeRoadTexture('cobbles'), shininess: 10, specular: 0x151515 }),
         glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
         shaft: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
       };
@@ -277,6 +277,7 @@ const Road = {
       const group = new THREE.Group();
       const mk = (mat) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), mat); m.frustumCulled = true; group.add(m); return m; };
       ch = { group, road: mk(this.mats.asphalt), sides: mk(VCOLOR_MAT()), props: mk(VCOLOR_MAT()), glow: mk(this.mats.glow), shaft: mk(this.mats.shaft) };
+      ch.road.receiveShadow = ch.sides.receiveShadow = ch.props.receiveShadow = true; ch.props.castShadow = true;
       this.scene.add(group);
     }
     ch.group.visible = true;
@@ -354,11 +355,10 @@ const Road = {
     sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
     sg.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
     sg.setIndex(sidx);
-    const flat = sg.toNonIndexed(); flat.computeVertexNormals();
-    sg.dispose();
+    sg.computeVertexNormals(); // normals suaus: terreny modelat, no quadriculat
     ch.sides.geometry.dispose();
-    ch.sides.geometry = flat;
-    flat.computeBoundingSphere();
+    ch.sides.geometry = sg;
+    sg.computeBoundingSphere();
 
     // Elements del paisatge
     const acc = new GeoAcc(), glow = new GeoAcc(), shaft = new GeoAcc();

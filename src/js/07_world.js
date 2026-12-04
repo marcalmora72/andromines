@@ -31,7 +31,8 @@ const World = {
     this.sun = new THREE.DirectionalLight(0xfff3d6, 1.0);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);
-    const sc = this.sun.shadow.camera; sc.left = -8; sc.right = 8; sc.top = 8; sc.bottom = -8; sc.near = 1; sc.far = 60;
+    const sc = this.sun.shadow.camera; sc.left = -18; sc.right = 18; sc.top = 18; sc.bottom = -18; sc.near = 1; sc.far = 90;
+    this.sun.shadow.mapSize.set(this.mobile ? 1024 : 2048, this.mobile ? 1024 : 2048);
     this.sun.shadow.bias = -0.0008;
     s.add(this.sun); s.add(this.sun.target);
     // Mar (Costa)
@@ -84,7 +85,7 @@ const World = {
   follow(pos, roadY) {
     this.sky.position.copy(this.camera.position);
     const sd = new THREE.Vector3(-0.5, 0.75, -0.45).normalize(); // sol baix: ombres llargues
-    this.sun.position.set(pos.x + sd.x * 30, pos.y + sd.y * 30, pos.z + sd.z * 30);
+    this.sun.position.set(pos.x + sd.x * 45, pos.y + sd.y * 45, pos.z + sd.z * 45);
     this.sun.target.position.copy(pos);
     this.skyMat.uniforms.sunDir.value.set(-sd.x, 0.12, -sd.z).normalize();
     this.sea.position.set(pos.x, roadY - 24, pos.z);

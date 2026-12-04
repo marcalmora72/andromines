@@ -121,6 +121,13 @@ body[data-screen=race] #touchZone{display:block}
 .center{text-align:center}
 #hDist{font:clamp(34px,7vw,52px)/1 'Lilita One',sans-serif;color:#fff;-webkit-text-stroke:1.5px #3a1e14;filter:drop-shadow(0 3px 0 #3a1e14)}
 #hSpeed{font-size:13px}
+#hProg{margin:6px auto 0;width:min(420px,62vw);text-align:center}
+#hProg .track{position:relative;height:12px;border-radius:8px;background:rgba(42,26,18,.65);box-shadow:inset 0 0 0 2px rgba(255,244,221,.35)}
+#hProgFill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:8px;background:linear-gradient(90deg,#ffcf3a,#ff7a2a)}
+#hProg .mk{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:3px solid #2a1a12;background:#cbbfa8}
+#hProg .mk.m0.got{background:#d08a4a}#hProg .mk.m1.got{background:#d8dde6}#hProg .mk.m2.got{background:#ffcf3a}
+#hProg .mk.rec{width:4px;height:20px;margin:-10px 0 0 -2px;border:0;border-radius:2px;background:#5dff9a}
+#hMedal{display:inline-block;margin-top:5px;font-size:13px;font-weight:900;padding:3px 12px;border-radius:99px;background:rgba(42,26,18,.7)}
 .medalline{display:inline-block;margin-top:4px;font-size:12px;padding:2px 10px;border-radius:99px;background:rgba(42,26,18,.6)}
 .medalline.m0{color:#f0b07a}.medalline.m1{color:#e6ebf2}.medalline.m2{color:#ffcf3a}
 .righthud{display:grid;gap:6px;justify-items:end}
@@ -244,7 +251,7 @@ body[data-screen=race] #touchZone{display:block}
       <div class="box intwrap"><small>INTEGRITAT</small><div class="intbar"><div id="hInt"></div></div></div>
       <div class="box" id="hGhost" hidden></div>
     </div>
-    <div class="center"><div id="hDist">0 m</div><div class="box" style="display:inline-block;margin-top:4px"><span id="hSpeed">0 km/h</span></div><br><span id="hMedal" class="medalline"></span></div>
+    <div class="center"><div id="hDist">0 m</div><div class="box" style="display:inline-block;margin-top:4px"><span id="hSpeed">0 km/h</span></div><div id="hProg"><div class="track"><i id="hProgFill"></i><b class="mk m0"></b><b class="mk m1"></b><b class="mk m2"></b><b class="mk rec" title="Rècord"></b></div><span id="hMedal"></span></div></div>
     <div class="righthud">
       <div class="row"><button class="iconbtn btnMute">So</button><button class="iconbtn" id="btnPause" aria-label="Pausa">II</button></div>
       <div class="box"><span id="hBolts"></span></div>

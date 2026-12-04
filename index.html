@@ -121,6 +121,13 @@ body[data-screen=race] #touchZone{display:block}
 .center{text-align:center}
 #hDist{font:clamp(34px,7vw,52px)/1 'Lilita One',sans-serif;color:#fff;-webkit-text-stroke:1.5px #3a1e14;filter:drop-shadow(0 3px 0 #3a1e14)}
 #hSpeed{font-size:13px}
+#hProg{margin:6px auto 0;width:min(420px,62vw);text-align:center}
+#hProg .track{position:relative;height:12px;border-radius:8px;background:rgba(42,26,18,.65);box-shadow:inset 0 0 0 2px rgba(255,244,221,.35)}
+#hProgFill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:8px;background:linear-gradient(90deg,#ffcf3a,#ff7a2a)}
+#hProg .mk{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:3px solid #2a1a12;background:#cbbfa8}
+#hProg .mk.m0.got{background:#d08a4a}#hProg .mk.m1.got{background:#d8dde6}#hProg .mk.m2.got{background:#ffcf3a}
+#hProg .mk.rec{width:4px;height:20px;margin:-10px 0 0 -2px;border:0;border-radius:2px;background:#5dff9a}
+#hMedal{display:inline-block;margin-top:5px;font-size:13px;font-weight:900;padding:3px 12px;border-radius:99px;background:rgba(42,26,18,.7)}
 .medalline{display:inline-block;margin-top:4px;font-size:12px;padding:2px 10px;border-radius:99px;background:rgba(42,26,18,.6)}
 .medalline.m0{color:#f0b07a}.medalline.m1{color:#e6ebf2}.medalline.m2{color:#ffcf3a}
 .righthud{display:grid;gap:6px;justify-items:end}
@@ -244,7 +251,7 @@ body[data-screen=race] #touchZone{display:block}
       <div class="box intwrap"><small>INTEGRITAT</small><div class="intbar"><div id="hInt"></div></div></div>
       <div class="box" id="hGhost" hidden></div>
     </div>
-    <div class="center"><div id="hDist">0 m</div><div class="box" style="display:inline-block;margin-top:4px"><span id="hSpeed">0 km/h</span></div><br><span id="hMedal" class="medalline"></span></div>
+    <div class="center"><div id="hDist">0 m</div><div class="box" style="display:inline-block;margin-top:4px"><span id="hSpeed">0 km/h</span></div><div id="hProg"><div class="track"><i id="hProgFill"></i><b class="mk m0"></b><b class="mk m1"></b><b class="mk m2"></b><b class="mk rec" title="Rècord"></b></div><span id="hMedal"></span></div></div>
     <div class="righthud">
       <div class="row"><button class="iconbtn btnMute">So</button><button class="iconbtn" id="btnPause" aria-label="Pausa">II</button></div>
       <div class="box"><span id="hBolts"></span></div>
@@ -718,32 +725,45 @@ const Sfx = {
 // ---- 04_models.js
 // ===== Models low-poly procedurals (Three.js) =====
 const M = {
-  cache: {},
-  // Geometria amb normals planes (aspecte low-poly)
-  flat(g) { const f = g.index ? g.toNonIndexed() : g; f.computeVertexNormals(); return f; },
-  // Material Lambert amb ombrejat pla, compartit per color
+  cache: {}, geo: {},
+  // Material amb il·luminació per píxel (aspecte modelat i suau)
   mat(color, opts) {
     const key = color + (opts ? JSON.stringify(opts) : '');
-    if (!this.cache[key]) this.cache[key] = new THREE.MeshLambertMaterial(Object.assign({ color }, opts || {}));
+    if (!this.cache[key]) this.cache[key] = new THREE.MeshPhongMaterial(Object.assign({ color, shininess: 12, specular: 0x1a1a1a }, opts || {}));
     return this.cache[key];
   },
+  // Caixa amb cantells arrodonits (reutilitza la geometria)
+  rgeo(w, h, d, r) {
+    const key = [w, h, d, r].map((v) => v.toFixed(3)).join('_');
+    if (this.geo[key]) return this.geo[key];
+    const s = new THREE.Shape(), e = 0.0001, ww = w - r * 2, hh = h - r * 2;
+    s.absarc(e, e, e, -Math.PI / 2, -Math.PI, true);
+    s.absarc(e, hh - e * 2, e, Math.PI, Math.PI / 2, true);
+    s.absarc(ww - e * 2, hh - e * 2, e, Math.PI / 2, 0, true);
+    s.absarc(ww - e * 2, e, e, 0, -Math.PI / 2, true);
+    const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.001, d - r * 2), bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: r - e, bevelThickness: r, curveSegments: 3 });
+    g.center();
+    return (this.geo[key] = g);
+  },
   box(w, h, d, color, x, y, z) {
-    const m = new THREE.Mesh(this.flat(new THREE.BoxGeometry(w, h, d)), this.mat(color));
+    const mn = Math.min(w, h, d);
+    const geo = mn >= 0.3 ? this.rgeo(w, h, d, Math.min(0.28, mn * 0.18)) : new THREE.BoxGeometry(w, h, d);
+    const m = new THREE.Mesh(geo, this.mat(color));
     m.position.set(x || 0, y || 0, z || 0);
     return m;
   },
   cyl(rt, rb, h, seg, color, x, y, z) {
-    const m = new THREE.Mesh(this.flat(new THREE.CylinderGeometry(rt, rb, h, seg)), this.mat(color));
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg >= 8 ? Math.max(seg, 18) : seg), this.mat(color));
     m.position.set(x || 0, y || 0, z || 0);
     return m;
   },
   sphere(r, color, x, y, z, detail) {
-    const m = new THREE.Mesh(this.flat(new THREE.IcosahedronGeometry(r, detail || 0)), this.mat(color));
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, Math.max(2, detail || 0)), this.mat(color));
     m.position.set(x || 0, y || 0, z || 0);
     return m;
   },
   cone(r, h, seg, color, x, y, z) {
-    const m = new THREE.Mesh(this.flat(new THREE.ConeGeometry(r, h, seg)), this.mat(color));
+    const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, seg >= 7 ? Math.max(seg, 12) : seg), this.mat(color));
     m.position.set(x || 0, y || 0, z || 0);
     return m;
   }
@@ -758,7 +778,7 @@ function mergeColored(root) {
     if (!o.isMesh) return;
     let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     g.applyMatrix4(o.matrixWorld);
-    g.computeVertexNormals();
+    if (!g.attributes.normal) g.computeVertexNormals();
     c.copy(o.material.color);
     const p = g.attributes.position.array, n = g.attributes.normal.array;
     for (let i = 0; i < p.length; i += 3) {
@@ -773,7 +793,7 @@ function mergeColored(root) {
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   return geo;
 }
-const VCOLOR_MAT = () => M.cache.__vc || (M.cache.__vc = new THREE.MeshLambertMaterial({ vertexColors: true }));
+const VCOLOR_MAT = () => M.cache.__vc || (M.cache.__vc = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 10, specular: 0x151515 }));
 
 // ---------- Andròmina ----------
 // Retorna {root, body, wheels[], pilot{}, gadget{}, fx{}}
@@ -1047,7 +1067,7 @@ function buildObstacle(type) {
       shape.moveTo(-1.6, 0); shape.lineTo(1.6, 0); shape.lineTo(-1.6, 0.9); shape.closePath();
       const geo = new THREE.ExtrudeGeometry(shape, { depth: 3.4, bevelEnabled: false });
       const m = new THREE.Mesh(geo, M.mat(0xd39a5a));
-      m.rotation.y = Math.PI / 2; m.position.set(-1.7, 0, 0);
+      m.rotation.y = -Math.PI / 2; m.position.set(1.7, 0, 0); // la part baixa mira cap al jugador
       g.add(m);
       for (let i = 0; i < 4; i++) { const s = M.box(3.42, 0.03, 0.08, 0x8d5a2b, 0, 0.12 + i * 0.22, 1.2 - i * 0.78); s.rotation.x = 0.27; g.add(s); }
       add(M.box(3.4, 0.1, 0.12, 0xffcf3a, 0, 0.9, -1.6));
@@ -1074,6 +1094,30 @@ function buildWrench() {
   // Halo verd per distingir-la
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.06, 4, 16), new THREE.MeshBasicMaterial({ color: 0x5dff9a }));
   g.add(ring);
+  return g;
+}
+
+// Arc de medalla que travessa la carretera, amb pancarta pintada
+function buildArch(label, color) {
+  const g = new THREE.Group();
+  const span = TUNING.roadHalf + 1.4;
+  for (const x of [-span, span]) {
+    g.add(M.cyl(0.18, 0.22, 6.2, 12, 0x8d5a2b, x, 3.1, 0));
+    g.add(M.sphere(0.32, color, x, 6.4, 0));
+  }
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 128;
+  const x = cv.getContext('2d');
+  x.fillStyle = color; x.fillRect(0, 0, 1024, 128);
+  x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(0, 108, 1024, 20);
+  for (let i = 0; i < 32; i++) { x.fillStyle = i % 2 ? '#2a1a12' : '#fff4dd'; x.fillRect(i * 32, 0, 32, 10); }
+  x.fillStyle = '#2a1a12'; x.font = 'bold 72px "Lilita One", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(label, 512, 66);
+  const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
+  const ban = new THREE.Mesh(new THREE.PlaneGeometry(span * 2, 1.4), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+  ban.position.set(0, 5.4, 0); g.add(ban);
+  // Banderoles sota la pancarta
+  const cols = [0xe8423f, 0xffcf3a, 0x2f7fd8, 0x3fb26b, 0xff8a2a];
+  for (let i = 0; i < 14; i++) { const f = M.cone(0.25, 0.5, 3, cols[i % 5], -span + 0.6 + i * (span * 2 - 1.2) / 13, 4.45, 0); f.rotation.x = Math.PI; f.scale.z = 0.3; g.add(f); }
   return g;
 }
 
@@ -1265,9 +1309,9 @@ const Road = {
     this.rnd = seeded(seed);
     if (!this.mats) {
       this.mats = {
-        asphalt: new THREE.MeshLambertMaterial({ map: makeRoadTexture('asphalt') }),
-        dirt: new THREE.MeshLambertMaterial({ map: makeRoadTexture('dirt') }),
-        cobbles: new THREE.MeshLambertMaterial({ map: makeRoadTexture('cobbles') }),
+        asphalt: new THREE.MeshPhongMaterial({ map: makeRoadTexture('asphalt'), shininess: 6, specular: 0x111111 }),
+        dirt: new THREE.MeshPhongMaterial({ map: makeRoadTexture('dirt'), shininess: 2, specular: 0x080808 }),
+        cobbles: new THREE.MeshPhongMaterial({ map: makeRoadTexture('cobbles'), shininess: 10, specular: 0x151515 }),
         glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
         shaft: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
       };
@@ -1357,6 +1401,7 @@ const Road = {
       const group = new THREE.Group();
       const mk = (mat) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), mat); m.frustumCulled = true; group.add(m); return m; };
       ch = { group, road: mk(this.mats.asphalt), sides: mk(VCOLOR_MAT()), props: mk(VCOLOR_MAT()), glow: mk(this.mats.glow), shaft: mk(this.mats.shaft) };
+      ch.road.receiveShadow = ch.sides.receiveShadow = ch.props.receiveShadow = true; ch.props.castShadow = true;
       this.scene.add(group);
     }
     ch.group.visible = true;
@@ -1434,11 +1479,10 @@ const Road = {
     sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
     sg.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
     sg.setIndex(sidx);
-    const flat = sg.toNonIndexed(); flat.computeVertexNormals();
-    sg.dispose();
+    sg.computeVertexNormals(); // normals suaus: terreny modelat, no quadriculat
     ch.sides.geometry.dispose();
-    ch.sides.geometry = flat;
-    flat.computeBoundingSphere();
+    ch.sides.geometry = sg;
+    sg.computeBoundingSphere();
 
     // Elements del paisatge
     const acc = new GeoAcc(), glow = new GeoAcc(), shaft = new GeoAcc();
@@ -1637,7 +1681,8 @@ const World = {
     this.sun = new THREE.DirectionalLight(0xfff3d6, 1.0);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);
-    const sc = this.sun.shadow.camera; sc.left = -8; sc.right = 8; sc.top = 8; sc.bottom = -8; sc.near = 1; sc.far = 60;
+    const sc = this.sun.shadow.camera; sc.left = -18; sc.right = 18; sc.top = 18; sc.bottom = -18; sc.near = 1; sc.far = 90;
+    this.sun.shadow.mapSize.set(this.mobile ? 1024 : 2048, this.mobile ? 1024 : 2048);
     this.sun.shadow.bias = -0.0008;
     s.add(this.sun); s.add(this.sun.target);
     // Mar (Costa)
@@ -1690,7 +1735,7 @@ const World = {
   follow(pos, roadY) {
     this.sky.position.copy(this.camera.position);
     const sd = new THREE.Vector3(-0.5, 0.75, -0.45).normalize(); // sol baix: ombres llargues
-    this.sun.position.set(pos.x + sd.x * 30, pos.y + sd.y * 30, pos.z + sd.z * 30);
+    this.sun.position.set(pos.x + sd.x * 45, pos.y + sd.y * 45, pos.z + sd.z * 45);
     this.sun.target.position.copy(pos);
     this.skyMat.uniforms.sunDir.value.set(-sd.x, 0.12, -sd.z).normalize();
     this.sea.position.set(pos.x, roadY - 24, pos.z);
@@ -1827,7 +1872,7 @@ const Race = {
     this.maxDrift = 0; this.driftSum = 0; this.airSum = 0; this.airT = 0; this.usedGadget = false;
     this.lastWrenchLow = false; this.edgeCd = 0; this.shake = 0; this.t = 0; this.over = false; this.wreck = null;
     this.circuits = new Set([this.circuitAt(0)]);
-    this.mudT = 0; this.windT = 3; this.wind = 0;
+    this.mudT = 0; this.windT = 3; this.wind = 0; this.onRamp = false; this.medalIdx = 0;
     this.gadget = { id: this.equip.gadget, state: this.equip.gadget === 'flag' ? 'none' : 'ready', t: 0 };
     this.nextS = 45; this.nextWrench = 110 + Math.random() * 40; this.nextRamp = 120 + Math.random() * 60; this.nextBolts = 30;
     this.newSkills = [];
@@ -1837,6 +1882,8 @@ const Race = {
     if (this.tut) this.nextS = 330; // obstacles normals després del tutorial
     this.active = true;
     UI.tutorialHint(null);
+    // Arcs a la carretera a cada medalla (per veure quan s'acosta)
+    MODES[this.mode].medals.forEach((m, i) => this.addObj('deco', 'arch_' + this.mode + i, m, 0, { build: () => buildArch(MEDAL_NAMES[i].toUpperCase() + ' · ' + m + ' m', MEDAL_COLORS[i]) }));
     this.spawnAhead();
   },
 
@@ -1862,8 +1909,8 @@ const Race = {
     o.mesh = null;
   },
   addObj(kind, type, s, x, extra) {
-    const key = kind === 'obs' ? type : kind;
-    const build = kind === 'bolt' ? buildBolt : kind === 'wrench' ? buildWrench : () => buildObstacle(type);
+    const key = kind === 'obs' || kind === 'deco' ? type : kind;
+    const build = extra && extra.build ? extra.build : kind === 'bolt' ? buildBolt : kind === 'wrench' ? buildWrench : () => buildObstacle(type);
     const def = kind === 'obs' ? OBSTACLES[type] : { w: 1, l: 1 };
     const o = Object.assign({ kind, type, key, s, x, h: 0, w: def.w, l: def.l, def, state: 'idle', passed: false, hit: false, vs: 0, vx: 0 }, extra || {});
     o.mesh = this.getMesh(key, build);
@@ -2052,7 +2099,11 @@ const Race = {
     this.x += Math.sin(this.yaw) * this.v * dt;
     this.s += Math.cos(this.yaw) * this.v * dt;
     // Salt
-    if (this.air > 0 || this.vy > 0) {
+    if (this.onRamp) {
+      // Si surt de la rampa pel costat, cau
+      if (!this.objs.some((o) => o.type === 'ramp' && !o.used && Math.abs(o.s - this.s) < o.l / 2 + 0.3 && Math.abs(o.x - this.x) < o.w / 2 + 0.2)) this.onRamp = false;
+    }
+    if (!this.onRamp && (this.air > 0 || this.vy > 0)) {
       this.vy -= TUNING.gravity * dt;
       this.air += this.vy * dt;
       this.airT += dt;
@@ -2089,6 +2140,15 @@ const Race = {
     this.tutorialUpdate(dt);
     Road.update(this.s);
 
+    // --- Medalles en ruta
+    const meds = MODES[this.mode].medals;
+    if (this.medalIdx < 3 && this.s >= meds[this.medalIdx]) {
+      UI.toast('Medalla de ' + MEDAL_NAMES[this.medalIdx] + '!', ['#e0a36a', '#e6ebf2', '#ffcf3a'][this.medalIdx], true);
+      Sfx.medal();
+      const p = Road.world(this.s + 4, this.x, 3);
+      this.fx.burst(40, p, 4, Object.assign(this.carVel(0.9), { color: PALETTE_CONFETTI, life: 2.5, size: 0.14, spd: 6, up: 5, g: 4, drag: 1 }));
+      this.medalIdx++;
+    }
     // --- Puntuació, fantasma i estadístiques
     this.score = Math.floor(this.s) + Math.floor(this.style);
     this.ghostT += dt;
@@ -2251,7 +2311,7 @@ const Race = {
       this.placeObj(o);
 
       const dsv = o.s - this.s, dx = o.x - this.x;
-      if (Math.abs(dsv) > 8) continue;
+      if (o.kind === 'deco' || Math.abs(dsv) > 8) continue;
       // Recollibles
       if (o.kind === 'bolt' || o.kind === 'wrench') {
         if (Math.abs(dsv) < 1.4 && Math.abs(dx) < 1.3 && Math.abs(this.air + 0.8 - o.h) < 1.6) this.collect(o);
@@ -2260,11 +2320,17 @@ const Race = {
       const overl = Math.abs(dsv) < o.l / 2 + hl && Math.abs(dx) < o.w / 2 + hw;
       const soft = o.def.soft;
       if (soft === 'ramp') {
-        if (overl && this.air <= 0.05 && dsv < 0.5 && !o.used) {
-          o.used = true;
-          this.vy = Math.min(10, this.v * TUNING.jumpFactor); this.air = 0.05; this.airT = 0;
-          Sfx.jump(); UI.toast('Rampa!', '#d39a5a');
+        // L'andròmina puja per la rampa i surt disparada pel cantell alt
+        const onTop = Math.abs(dx) < o.w / 2 + 0.2;
+        const u = (o.l / 2 - dsv) / o.l; // 0 = començament baix, 1 = cantell alt
+        if (onTop && !o.used && u > 0 && u < 1 && this.vy <= 0 && this.air <= 0.9 * u + 0.15) {
+          this.onRamp = true;
+          this.air = 0.9 * u; this.vy = 0;
           if (this.drifting) this.endDrift();
+        } else if (onTop && !o.used && u >= 1 && this.onRamp) {
+          o.used = true; this.onRamp = false;
+          this.air = 0.9; this.vy = Math.min(10, this.v * TUNING.jumpFactor); this.airT = 0;
+          Sfx.jump(); UI.toast('Rampa!', '#d39a5a');
         }
         continue;
       }
@@ -2497,6 +2563,7 @@ const Race = {
     this.lines.update(dt, cam, this.v, (this.v - 20) / 14);
   }
 };
+const MEDAL_COLORS = ['#d08a4a', '#c9d1dc', '#ffcf3a'];
 const PALETTE_CONFETTI = [0xe8423f, 0xffcf3a, 0x2f7fd8, 0x3fb26b, 0xff6fae, 0xff8a2a];
 
 // ---- 09_ui.js
@@ -2629,10 +2696,19 @@ const UI = {
     const m = r.mult();
     $('hMult').textContent = m > 1 ? '×' + m : '';
     // Propera medalla
+    // Barra de progrés: medalles i rècord, perquè es vegi quant queda
     const med = MODES[r.mode].medals;
+    const rec = ((Save.data.records[r.mode] || [])[0] || {}).m || 0;
     const nx = med.findIndex((x) => r.s < x);
-    $('hMedal').textContent = nx >= 0 ? MEDAL_NAMES[nx] + ' a ' + med[nx] + ' m' : 'Or aconseguit!';
-    $('hMedal').className = 'medalline m' + (nx >= 0 ? nx : 2);
+    const goal = nx >= 0 ? med[2] : Math.max(rec, r.s, med[2]) * 1.15;
+    $('hProgFill').style.width = clamp(r.s / goal * 100, 0, 100).toFixed(1) + '%';
+    document.querySelectorAll('#hProg .mk').forEach((el, i) => {
+      if (i < 3) { el.style.left = (med[i] / goal * 100) + '%'; el.classList.toggle('got', r.s >= med[i]); }
+      else { el.hidden = !rec; el.style.left = clamp(rec / goal * 100, 0, 100) + '%'; }
+    });
+    if (nx >= 0) $('hMedal').textContent = 'Falten ' + Math.ceil(med[nx] - r.s) + ' m per ' + (nx === 0 ? 'al Bronze' : nx === 1 ? 'a la Plata' : 'a l\'Or');
+    else $('hMedal').textContent = rec > r.s ? 'Or! Falten ' + Math.ceil(rec - r.s) + ' m per al rècord' : 'Or i rècord! Continua!';
+    $('hMedal').className = 'm' + (nx >= 0 ? nx : 2);
     // Fantasma
     const gd = $('hGhost');
     if (r.ghostDelta == null) gd.hidden = true; else { gd.hidden = false; const d = Math.round(r.ghostDelta); gd.textContent = 'Fantasma ' + (d >= 0 ? '+' : '') + d + ' m'; gd.className = d >= 0 ? 'ahead' : 'behind'; }
