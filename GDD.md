@@ -26,6 +26,8 @@ Imatge de referència de l'usuari (4/12/2026): carrer mediterrani amb façanes o
 ## Decisions aprovades
 - 2026-12-04: pivot de 2D lateral a 3D estil endless runner (usuari).
 - 2026-12-04: l'especificació 3D substitueix l'economia de Tiquets del GDD 2D (usuari).
+- 2026-12-04: la cursa acaba en una meta (arc ARRIBADA) a la distància de la medalla d'Or; el rècord és el temps d'arribada (qui no arriba es classifica pels metres) (usuari).
+- 2026-12-04: so de llambordes suau (remor greu, sense espetec) i menys sacseig de càmera (usuari: «les llambordes fan soroll»).
 
 ## Decisions provisionals (pendents de validar)
 - ENTRENAMENT = baixada amb el tutorial activat (la imatge el mostra al menú; l'especificació no el defineix).

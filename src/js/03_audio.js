@@ -51,7 +51,7 @@ const Sfx = {
     this.loops = {
       asphalt: this.loop('lowpass', 250, 0.7),
       gravel: this.loop('bandpass', 2200, 1.2),
-      cobbles: this.loop('bandpass', 700, 2.5),
+      cobbles: this.loop('lowpass', 300, 0.8),  // remor suau, no espetec
       wind: this.loop('bandpass', 1000, 4),
       drift: this.loop('bandpass', 2600, 8),
       hiss: this.loop('highpass', 3500, 0.6),
@@ -118,7 +118,8 @@ const Sfx = {
     set(L.asphalt.g, onGround && s.surface === 'asphalt' ? sp * 0.32 : 0);
     L.asphalt.f.frequency.setTargetAtTime(160 + s.speed * 12, t, 0.1);
     set(L.gravel.g, onGround && s.surface === 'dirt' ? sp * (0.06 + Math.random() * 0.08) : 0, 0.02);
-    set(L.cobbles.g, onGround && s.surface === 'cobbles' ? sp * (0.1 + Math.random() * 0.18) : 0, 0.02);
+    // llambordes: remor greu i suau amb un batec regular segons la velocitat
+    set(L.cobbles.g, onGround && s.surface === 'cobbles' ? sp * (0.07 + 0.03 * Math.sin(t * (6 + s.speed * 0.6))) : 0, 0.08);
     set(L.wind.g, clamp((s.speed - 8) / 30, 0, 1) * (s.air ? 0.3 : 0.14));
     L.wind.f.frequency.setTargetAtTime(500 + s.speed * 45, t, 0.1);
     set(L.drift.g, s.drifting && onGround ? 0.13 + sp * 0.1 : 0, 0.04);

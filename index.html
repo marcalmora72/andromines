@@ -570,7 +570,7 @@ const Sfx = {
     this.loops = {
       asphalt: this.loop('lowpass', 250, 0.7),
       gravel: this.loop('bandpass', 2200, 1.2),
-      cobbles: this.loop('bandpass', 700, 2.5),
+      cobbles: this.loop('lowpass', 300, 0.8),  // remor suau, no espetec
       wind: this.loop('bandpass', 1000, 4),
       drift: this.loop('bandpass', 2600, 8),
       hiss: this.loop('highpass', 3500, 0.6),
@@ -637,7 +637,8 @@ const Sfx = {
     set(L.asphalt.g, onGround && s.surface === 'asphalt' ? sp * 0.32 : 0);
     L.asphalt.f.frequency.setTargetAtTime(160 + s.speed * 12, t, 0.1);
     set(L.gravel.g, onGround && s.surface === 'dirt' ? sp * (0.06 + Math.random() * 0.08) : 0, 0.02);
-    set(L.cobbles.g, onGround && s.surface === 'cobbles' ? sp * (0.1 + Math.random() * 0.18) : 0, 0.02);
+    // llambordes: remor greu i suau amb un batec regular segons la velocitat
+    set(L.cobbles.g, onGround && s.surface === 'cobbles' ? sp * (0.07 + 0.03 * Math.sin(t * (6 + s.speed * 0.6))) : 0, 0.08);
     set(L.wind.g, clamp((s.speed - 8) / 30, 0, 1) * (s.air ? 0.3 : 0.14));
     L.wind.f.frequency.setTargetAtTime(500 + s.speed * 45, t, 0.1);
     set(L.drift.g, s.drifting && onGround ? 0.13 + sp * 0.1 : 0, 0.04);
@@ -1098,7 +1099,7 @@ function buildWrench() {
 }
 
 // Arc de medalla que travessa la carretera, amb pancarta pintada
-function buildArch(label, color) {
+function buildArch(label, color, finish) {
   const g = new THREE.Group();
   const span = TUNING.roadHalf + 1.4;
   for (const x of [-span, span]) {
@@ -1108,9 +1109,11 @@ function buildArch(label, color) {
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 128;
   const x = cv.getContext('2d');
   x.fillStyle = color; x.fillRect(0, 0, 1024, 128);
+  if (finish) for (let i = 0; i < 64; i++) for (let j = 0; j < 8; j++) { if ((i + j) % 2) { x.fillStyle = '#2a1a12'; x.fillRect(i * 16, j * 16, 16, 16); } }
+  if (finish) { x.fillStyle = '#fff4dd'; x.fillRect(240, 18, 544, 92); x.strokeStyle = '#c8202a'; x.lineWidth = 6; x.strokeRect(240, 18, 544, 92); }
   x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(0, 108, 1024, 20);
   for (let i = 0; i < 32; i++) { x.fillStyle = i % 2 ? '#2a1a12' : '#fff4dd'; x.fillRect(i * 32, 0, 32, 10); }
-  x.fillStyle = '#2a1a12'; x.font = 'bold 72px "Lilita One", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = finish ? '#c8202a' : '#2a1a12'; x.font = 'bold 72px "Lilita One", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.fillText(label, 512, 66);
   const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
   const ban = new THREE.Mesh(new THREE.PlaneGeometry(span * 2, 1.4), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
@@ -1872,7 +1875,8 @@ const Race = {
     this.maxDrift = 0; this.driftSum = 0; this.airSum = 0; this.airT = 0; this.usedGadget = false;
     this.lastWrenchLow = false; this.edgeCd = 0; this.shake = 0; this.t = 0; this.over = false; this.wreck = null;
     this.circuits = new Set([this.circuitAt(0)]);
-    this.mudT = 0; this.windT = 3; this.wind = 0; this.onRamp = false; this.medalIdx = 0;
+    this.mudT = 0; this.windT = 3; this.wind = 0; this.onRamp = false; this.medalIdx = 0; this.raceT = 0; this.finished = false; this.arrival = null;
+    this.goal = MODES[this.mode].medals[2];
     this.gadget = { id: this.equip.gadget, state: this.equip.gadget === 'flag' ? 'none' : 'ready', t: 0 };
     this.nextS = 45; this.nextWrench = 110 + Math.random() * 40; this.nextRamp = 120 + Math.random() * 60; this.nextBolts = 30;
     this.newSkills = [];
@@ -1883,7 +1887,7 @@ const Race = {
     this.active = true;
     UI.tutorialHint(null);
     // Arcs a la carretera a cada medalla (per veure quan s'acosta)
-    MODES[this.mode].medals.forEach((m, i) => this.addObj('deco', 'arch_' + this.mode + i, m, 0, { build: () => buildArch(MEDAL_NAMES[i].toUpperCase() + ' · ' + m + ' m', MEDAL_COLORS[i]) }));
+    MODES[this.mode].medals.forEach((m, i) => this.addObj('deco', 'arch_' + this.mode + i, m, 0, { build: () => i === 2 ? buildArch('ARRIBADA', '#ffffff', true) : buildArch(MEDAL_NAMES[i].toUpperCase() + ' · ' + m + ' m', MEDAL_COLORS[i]) }));
     this.spawnAhead();
   },
 
@@ -1926,7 +1930,7 @@ const Race = {
 
   // Generació procedural per davant del jugador
   spawnAhead() {
-    const R = TUNING.roadHalf, lim = this.s + 260;
+    const R = TUNING.roadHalf, lim = Math.min(this.s + 260, this.goal - 12);
     const diff = clamp(this.s / 2600, 0, 1);
     while (this.nextBolts < lim) {
       const s0 = this.nextBolts, n = 5 + ((Math.random() * 4) | 0);
@@ -2031,6 +2035,8 @@ const Race = {
       return;
     }
     if (this.wreck) { this.updateWreck(dt); this.render(dt, 0); return; }
+    if (this.arrival) { this.updateArrival(dt); return; }
+    this.raceT += dt;
 
     const R = TUNING.roadHalf, ds = 0;
     void ds;
@@ -2145,10 +2151,13 @@ const Race = {
     if (this.medalIdx < 3 && this.s >= meds[this.medalIdx]) {
       UI.toast('Medalla de ' + MEDAL_NAMES[this.medalIdx] + '!', ['#e0a36a', '#e6ebf2', '#ffcf3a'][this.medalIdx], true);
       Sfx.medal();
-      const p = Road.world(this.s + 4, this.x, 3);
-      this.fx.burst(40, p, 4, Object.assign(this.carVel(0.9), { color: PALETTE_CONFETTI, life: 2.5, size: 0.14, spd: 6, up: 5, g: 4, drag: 1 }));
+      // confeti davant del cotxe i viatjant amb ell (sense fre) perquè no passi per la càmera
+      const p = Road.world(this.s + 10, this.x, 3.5);
+      this.fx.burst(40, p, 4, Object.assign(this.carVel(1), { color: PALETTE_CONFETTI, life: 2.2, size: 0.14, spd: 4, up: 4, g: 4, drag: 0 }));
       this.medalIdx++;
     }
+    // --- Línia d'arribada (medalla d'Or)
+    if (this.s >= this.goal && !this.over) { this.arrive(); return; }
     // --- Puntuació, fantasma i estadístiques
     this.score = Math.floor(this.s) + Math.floor(this.style);
     this.ghostT += dt;
@@ -2175,7 +2184,7 @@ const Race = {
         this.fx.emit({ x: p.x, y: p.y, z: p.z, vy: 3, life: 1, size: 0.4, color: 0xffffff, g: -2, drag: 1.5, grow: 3 });
       }
     }
-    if (C.cobbles && this.air <= 0) this.shake = Math.max(this.shake, 0.04 * clamp(this.v / 20, 0, 1));
+    if (C.cobbles && this.air <= 0) this.shake = Math.max(this.shake, 0.015 * clamp(this.v / 20, 0, 1));
     // Confeti a la festa
     if (circ === 'festa' && Math.random() < dt * 8) {
       const p = Road.world(this.s + 20 + Math.random() * 20, (Math.random() - 0.5) * 12, 7);
@@ -2438,6 +2447,36 @@ const Race = {
     this.wreck = { t: 0, parts };
   },
 
+  // Arribada: celebració i frenada suau abans del resum
+  arrive() {
+    this.over = true; this.finished = true;
+    this.endDrift();
+    this.arrival = { t: 0 };
+    Sfx.silenceRun(); Sfx.fanfare();
+    UI.toast('ARRIBADA! ' + fmtTime(this.raceT), '#ffcf3a', true);
+    App.confetti();
+    for (let k = 0; k < 3; k++) {
+      const p = Road.world(this.s + 16 + k * 4, (k - 1) * 3.5, 6);
+      this.fx.burst(40, p, 4, Object.assign(this.carVel(0.6), { color: PALETTE_CONFETTI, life: 3, size: 0.12, spd: 4, up: 3, g: 2.5, drag: 1.2 }));
+    }
+  },
+
+  updateArrival(dt) {
+    const A = this.arrival;
+    A.t += dt;
+    this.v = Math.max(0, this.v - dt * 9);
+    this.s += this.v * dt;
+    this.yaw *= 1 - dt * 3;
+    this.steerVis = lerp(this.steerVis, 0, dt * 4);
+    if (Math.random() < dt * 20) {
+      const p = Road.world(this.s + 8 + Math.random() * 6, (Math.random() - 0.5) * 10, 6);
+      this.fx.emit({ x: p.x, y: p.y, z: p.z, vx: Math.random() - 0.5, vy: -0.5, vz: Math.random() - 0.5, life: 3, size: 0.14, color: pick(PALETTE_CONFETTI), g: 1, drag: 1.5 });
+    }
+    this.render(dt, 0);
+    this.car.pilot.armL.rotation.x = this.car.pilot.armR.rotation.x = -2.6 + Math.sin(A.t * 10) * 0.3;
+    if (A.t > 2.6 && !A.done) { A.done = true; this.finish(); }
+  },
+
   updateWreck(dt) {
     const W = this.wreck;
     W.t += dt;
@@ -2460,7 +2499,7 @@ const Race = {
     Sfx.silenceRun();
     const D = Save.data, S = D.stats, mode = this.mode;
     const m = Math.floor(this.s);
-    const res = { mode, m, score: this.score, bolts: this.bolts, nearMiss: this.nearMiss, maxDrift: this.maxDrift, air: this.airSum, newMedals: [], newSkills: this.newSkills.slice(), unlocks: [], rank: 0, ghostDelta: null };
+    const res = { mode, m, finished: this.finished, time: this.finished ? this.raceT : null, score: this.score, bolts: this.bolts, nearMiss: this.nearMiss, maxDrift: this.maxDrift, air: this.airSum, newMedals: [], newSkills: this.newSkills.slice(), unlocks: [], rank: 0, ghostDelta: null };
     // Cargols i estadístiques
     D.bolts += this.bolts;
     S.boltsTotal += this.bolts; S.driftTotal += this.driftSum; S.hitsTotal += this.hits; S.runs++;
@@ -2476,9 +2515,10 @@ const Race = {
     D.medals[mode] = Math.max(prev, got);
     // Rècords (top 3)
     const list = D.records[mode] || [];
-    const entry = { m, score: this.score, parts: Object.assign({}, this.equip), date: Date.now() };
+    const entry = { m, time: res.time, score: this.score, parts: Object.assign({}, this.equip), date: Date.now() };
     list.push(entry);
-    list.sort((a, b) => b.m - a.m || b.score - a.score);
+    // Primer qui arriba a meta (menys temps), després qui va més lluny
+    list.sort((a, b) => ((a.time != null) === (b.time != null) ? (a.time != null ? a.time - b.time : b.m - a.m) : (a.time != null ? -1 : 1)) || b.score - a.score);
     res.rank = list.indexOf(entry) + 1;
     D.records[mode] = list.slice(0, 3);
     if (res.rank > 3) res.rank = 0;
@@ -2626,7 +2666,7 @@ const UI = {
           '<span class="swatch ' + k + '"></span><span class="cbody"><b>' + esc(M2.name) + '</b>' +
           '<small>' + (C ? esc(C.time) : 'Canvi de circuit cada 500 m') + '</small>' +
           '<span class="medals">' + [0, 1, 2].map((i) => '<i class="medal m' + i + (med > i ? ' got' : '') + '" title="' + MEDAL_NAMES[i] + ' ' + M2.medals[i] + ' m"></i><em>' + M2.medals[i] + ' m</em>').join('') + '</span>' +
-          '<small>' + (rec ? 'Rècord: ' + rec.m + ' m' : 'Encara sense rècord') + '</small></span></button>';
+          '<small>' + (rec ? 'Rècord: ' + (rec.time != null ? fmtTime(rec.time) + ' (a meta)' : rec.m + ' m') : 'Encara sense rècord') + '</small></span></button>';
       }).join('') + this.recordsHtml(D.mode);
       list.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { Sfx.click(); D.mode = b.dataset.mode; Save.store(); this.renderWorkshop(); });
     } else {
@@ -2663,7 +2703,7 @@ const UI = {
     const list = Save.data.records[mode] || [];
     if (!list.length) return '<p class="note">Fes una baixada a ' + esc(MODES[mode].name) + ' per estrenar el teu top 3.</p>';
     return '<div class="records"><h3>Top 3 · ' + esc(MODES[mode].name) + '</h3><ol>' + list.map((r) =>
-      '<li><b>' + r.m + ' m</b><span>' + r.score + ' punts</span><small>' + esc(PARTS[r.parts.chassis].name + ', ' + PARTS[r.parts.wheels].name + ', ' + PARTS[r.parts.gadget].name) + '</small></li>').join('') + '</ol></div>';
+      '<li><b>' + (r.time != null ? fmtTime(r.time) : r.m + ' m') + '</b><span>' + r.score + ' punts</span><small>' + esc(PARTS[r.parts.chassis].name + ', ' + PARTS[r.parts.wheels].name + ', ' + PARTS[r.parts.gadget].name) + '</small></li>').join('') + '</ol></div>';
   },
 
   choosePart(id) {
@@ -2686,7 +2726,7 @@ const UI = {
     this.hudT++;
     if (this.hudT % 3) return;
     $('hDist').textContent = Math.floor(r.s) + ' m';
-    $('hSpeed').textContent = Math.round(r.v * 3.6) + ' km/h';
+    $('hSpeed').textContent = fmtTime(r.raceT) + ' · ' + Math.round(r.v * 3.6) + ' km/h';
     $('hScore').textContent = r.score;
     $('hBolts').innerHTML = this.boltIcon() + r.bolts;
     const ip = r.integrity / TUNING.integrityMax;
@@ -2706,7 +2746,8 @@ const UI = {
       if (i < 3) { el.style.left = (med[i] / goal * 100) + '%'; el.classList.toggle('got', r.s >= med[i]); }
       else { el.hidden = !rec; el.style.left = clamp(rec / goal * 100, 0, 100) + '%'; }
     });
-    if (nx >= 0) $('hMedal').textContent = 'Falten ' + Math.ceil(med[nx] - r.s) + ' m per ' + (nx === 0 ? 'al Bronze' : nx === 1 ? 'a la Plata' : 'a l\'Or');
+    if (r.finished) $('hMedal').textContent = 'A meta!';
+    else if (nx >= 0) $('hMedal').textContent = 'Falten ' + Math.ceil(med[nx] - r.s) + ' m per ' + (nx === 0 ? 'al Bronze' : nx === 1 ? 'a la Plata' : 'a la meta (Or)');
     else $('hMedal').textContent = rec > r.s ? 'Or! Falten ' + Math.ceil(rec - r.s) + ' m per al rècord' : 'Or i rècord! Continua!';
     $('hMedal').className = 'm' + (nx >= 0 ? nx : 2);
     // Fantasma
@@ -2757,9 +2798,9 @@ const UI = {
     $('hud').hidden = true;
     const med = MODES[res.mode].medals;
     const got = med.filter((x) => res.m >= x).length;
-    $('rTitle').textContent = res.rank === 1 ? 'Nou rècord!' : 'Andròmina desmuntada!';
-    $('rDist').textContent = res.m + ' m';
-    $('rMode').textContent = MODES[res.mode].name;
+    $('rTitle').textContent = res.finished ? (res.rank === 1 ? 'Arribada i rècord!' : 'Arribada!') : res.rank === 1 ? 'Nou rècord!' : 'Andròmina desmuntada!';
+    $('rDist').textContent = res.finished ? fmtTime(res.time) : res.m + ' m';
+    $('rMode').textContent = (res.finished ? 'A meta · ' : 'Fins a ' + res.m + ' m de ' + MODES[res.mode].medals[2] + ' · ') + MODES[res.mode].name;
     $('rMedals').innerHTML = [0, 1, 2].map((i) => '<i class="medal big m' + i + (got > i ? ' got' : '') + (res.newMedals.includes(i) ? ' new' : '') + '"></i>').join('');
     const rows = [
       ['Puntuació', res.score],

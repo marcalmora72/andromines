@@ -373,7 +373,7 @@ function buildWrench() {
 }
 
 // Arc de medalla que travessa la carretera, amb pancarta pintada
-function buildArch(label, color) {
+function buildArch(label, color, finish) {
   const g = new THREE.Group();
   const span = TUNING.roadHalf + 1.4;
   for (const x of [-span, span]) {
@@ -383,9 +383,11 @@ function buildArch(label, color) {
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 128;
   const x = cv.getContext('2d');
   x.fillStyle = color; x.fillRect(0, 0, 1024, 128);
+  if (finish) for (let i = 0; i < 64; i++) for (let j = 0; j < 8; j++) { if ((i + j) % 2) { x.fillStyle = '#2a1a12'; x.fillRect(i * 16, j * 16, 16, 16); } }
+  if (finish) { x.fillStyle = '#fff4dd'; x.fillRect(240, 18, 544, 92); x.strokeStyle = '#c8202a'; x.lineWidth = 6; x.strokeRect(240, 18, 544, 92); }
   x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(0, 108, 1024, 20);
   for (let i = 0; i < 32; i++) { x.fillStyle = i % 2 ? '#2a1a12' : '#fff4dd'; x.fillRect(i * 32, 0, 32, 10); }
-  x.fillStyle = '#2a1a12'; x.font = 'bold 72px "Lilita One", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = finish ? '#c8202a' : '#2a1a12'; x.font = 'bold 72px "Lilita One", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.fillText(label, 512, 66);
   const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
   const ban = new THREE.Mesh(new THREE.PlaneGeometry(span * 2, 1.4), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));

@@ -57,7 +57,7 @@ const UI = {
           '<span class="swatch ' + k + '"></span><span class="cbody"><b>' + esc(M2.name) + '</b>' +
           '<small>' + (C ? esc(C.time) : 'Canvi de circuit cada 500 m') + '</small>' +
           '<span class="medals">' + [0, 1, 2].map((i) => '<i class="medal m' + i + (med > i ? ' got' : '') + '" title="' + MEDAL_NAMES[i] + ' ' + M2.medals[i] + ' m"></i><em>' + M2.medals[i] + ' m</em>').join('') + '</span>' +
-          '<small>' + (rec ? 'Rècord: ' + rec.m + ' m' : 'Encara sense rècord') + '</small></span></button>';
+          '<small>' + (rec ? 'Rècord: ' + (rec.time != null ? fmtTime(rec.time) + ' (a meta)' : rec.m + ' m') : 'Encara sense rècord') + '</small></span></button>';
       }).join('') + this.recordsHtml(D.mode);
       list.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { Sfx.click(); D.mode = b.dataset.mode; Save.store(); this.renderWorkshop(); });
     } else {
@@ -94,7 +94,7 @@ const UI = {
     const list = Save.data.records[mode] || [];
     if (!list.length) return '<p class="note">Fes una baixada a ' + esc(MODES[mode].name) + ' per estrenar el teu top 3.</p>';
     return '<div class="records"><h3>Top 3 · ' + esc(MODES[mode].name) + '</h3><ol>' + list.map((r) =>
-      '<li><b>' + r.m + ' m</b><span>' + r.score + ' punts</span><small>' + esc(PARTS[r.parts.chassis].name + ', ' + PARTS[r.parts.wheels].name + ', ' + PARTS[r.parts.gadget].name) + '</small></li>').join('') + '</ol></div>';
+      '<li><b>' + (r.time != null ? fmtTime(r.time) : r.m + ' m') + '</b><span>' + r.score + ' punts</span><small>' + esc(PARTS[r.parts.chassis].name + ', ' + PARTS[r.parts.wheels].name + ', ' + PARTS[r.parts.gadget].name) + '</small></li>').join('') + '</ol></div>';
   },
 
   choosePart(id) {
@@ -117,7 +117,7 @@ const UI = {
     this.hudT++;
     if (this.hudT % 3) return;
     $('hDist').textContent = Math.floor(r.s) + ' m';
-    $('hSpeed').textContent = Math.round(r.v * 3.6) + ' km/h';
+    $('hSpeed').textContent = fmtTime(r.raceT) + ' · ' + Math.round(r.v * 3.6) + ' km/h';
     $('hScore').textContent = r.score;
     $('hBolts').innerHTML = this.boltIcon() + r.bolts;
     const ip = r.integrity / TUNING.integrityMax;
@@ -137,7 +137,8 @@ const UI = {
       if (i < 3) { el.style.left = (med[i] / goal * 100) + '%'; el.classList.toggle('got', r.s >= med[i]); }
       else { el.hidden = !rec; el.style.left = clamp(rec / goal * 100, 0, 100) + '%'; }
     });
-    if (nx >= 0) $('hMedal').textContent = 'Falten ' + Math.ceil(med[nx] - r.s) + ' m per ' + (nx === 0 ? 'al Bronze' : nx === 1 ? 'a la Plata' : 'a l\'Or');
+    if (r.finished) $('hMedal').textContent = 'A meta!';
+    else if (nx >= 0) $('hMedal').textContent = 'Falten ' + Math.ceil(med[nx] - r.s) + ' m per ' + (nx === 0 ? 'al Bronze' : nx === 1 ? 'a la Plata' : 'a la meta (Or)');
     else $('hMedal').textContent = rec > r.s ? 'Or! Falten ' + Math.ceil(rec - r.s) + ' m per al rècord' : 'Or i rècord! Continua!';
     $('hMedal').className = 'm' + (nx >= 0 ? nx : 2);
     // Fantasma
@@ -188,9 +189,9 @@ const UI = {
     $('hud').hidden = true;
     const med = MODES[res.mode].medals;
     const got = med.filter((x) => res.m >= x).length;
-    $('rTitle').textContent = res.rank === 1 ? 'Nou rècord!' : 'Andròmina desmuntada!';
-    $('rDist').textContent = res.m + ' m';
-    $('rMode').textContent = MODES[res.mode].name;
+    $('rTitle').textContent = res.finished ? (res.rank === 1 ? 'Arribada i rècord!' : 'Arribada!') : res.rank === 1 ? 'Nou rècord!' : 'Andròmina desmuntada!';
+    $('rDist').textContent = res.finished ? fmtTime(res.time) : res.m + ' m';
+    $('rMode').textContent = (res.finished ? 'A meta · ' : 'Fins a ' + res.m + ' m de ' + MODES[res.mode].medals[2] + ' · ') + MODES[res.mode].name;
     $('rMedals').innerHTML = [0, 1, 2].map((i) => '<i class="medal big m' + i + (got > i ? ' got' : '') + (res.newMedals.includes(i) ? ' new' : '') + '"></i>').join('');
     const rows = [
       ['Puntuació', res.score],

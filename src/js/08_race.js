@@ -57,7 +57,8 @@ const Race = {
     this.maxDrift = 0; this.driftSum = 0; this.airSum = 0; this.airT = 0; this.usedGadget = false;
     this.lastWrenchLow = false; this.edgeCd = 0; this.shake = 0; this.t = 0; this.over = false; this.wreck = null;
     this.circuits = new Set([this.circuitAt(0)]);
-    this.mudT = 0; this.windT = 3; this.wind = 0; this.onRamp = false; this.medalIdx = 0;
+    this.mudT = 0; this.windT = 3; this.wind = 0; this.onRamp = false; this.medalIdx = 0; this.raceT = 0; this.finished = false; this.arrival = null;
+    this.goal = MODES[this.mode].medals[2];
     this.gadget = { id: this.equip.gadget, state: this.equip.gadget === 'flag' ? 'none' : 'ready', t: 0 };
     this.nextS = 45; this.nextWrench = 110 + Math.random() * 40; this.nextRamp = 120 + Math.random() * 60; this.nextBolts = 30;
     this.newSkills = [];
@@ -68,7 +69,7 @@ const Race = {
     this.active = true;
     UI.tutorialHint(null);
     // Arcs a la carretera a cada medalla (per veure quan s'acosta)
-    MODES[this.mode].medals.forEach((m, i) => this.addObj('deco', 'arch_' + this.mode + i, m, 0, { build: () => buildArch(MEDAL_NAMES[i].toUpperCase() + ' · ' + m + ' m', MEDAL_COLORS[i]) }));
+    MODES[this.mode].medals.forEach((m, i) => this.addObj('deco', 'arch_' + this.mode + i, m, 0, { build: () => i === 2 ? buildArch('ARRIBADA', '#ffffff', true) : buildArch(MEDAL_NAMES[i].toUpperCase() + ' · ' + m + ' m', MEDAL_COLORS[i]) }));
     this.spawnAhead();
   },
 
@@ -111,7 +112,7 @@ const Race = {
 
   // Generació procedural per davant del jugador
   spawnAhead() {
-    const R = TUNING.roadHalf, lim = this.s + 260;
+    const R = TUNING.roadHalf, lim = Math.min(this.s + 260, this.goal - 12);
     const diff = clamp(this.s / 2600, 0, 1);
     while (this.nextBolts < lim) {
       const s0 = this.nextBolts, n = 5 + ((Math.random() * 4) | 0);
@@ -216,6 +217,8 @@ const Race = {
       return;
     }
     if (this.wreck) { this.updateWreck(dt); this.render(dt, 0); return; }
+    if (this.arrival) { this.updateArrival(dt); return; }
+    this.raceT += dt;
 
     const R = TUNING.roadHalf, ds = 0;
     void ds;
@@ -330,10 +333,13 @@ const Race = {
     if (this.medalIdx < 3 && this.s >= meds[this.medalIdx]) {
       UI.toast('Medalla de ' + MEDAL_NAMES[this.medalIdx] + '!', ['#e0a36a', '#e6ebf2', '#ffcf3a'][this.medalIdx], true);
       Sfx.medal();
-      const p = Road.world(this.s + 4, this.x, 3);
-      this.fx.burst(40, p, 4, Object.assign(this.carVel(0.9), { color: PALETTE_CONFETTI, life: 2.5, size: 0.14, spd: 6, up: 5, g: 4, drag: 1 }));
+      // confeti davant del cotxe i viatjant amb ell (sense fre) perquè no passi per la càmera
+      const p = Road.world(this.s + 10, this.x, 3.5);
+      this.fx.burst(40, p, 4, Object.assign(this.carVel(1), { color: PALETTE_CONFETTI, life: 2.2, size: 0.14, spd: 4, up: 4, g: 4, drag: 0 }));
       this.medalIdx++;
     }
+    // --- Línia d'arribada (medalla d'Or)
+    if (this.s >= this.goal && !this.over) { this.arrive(); return; }
     // --- Puntuació, fantasma i estadístiques
     this.score = Math.floor(this.s) + Math.floor(this.style);
     this.ghostT += dt;
@@ -360,7 +366,7 @@ const Race = {
         this.fx.emit({ x: p.x, y: p.y, z: p.z, vy: 3, life: 1, size: 0.4, color: 0xffffff, g: -2, drag: 1.5, grow: 3 });
       }
     }
-    if (C.cobbles && this.air <= 0) this.shake = Math.max(this.shake, 0.04 * clamp(this.v / 20, 0, 1));
+    if (C.cobbles && this.air <= 0) this.shake = Math.max(this.shake, 0.015 * clamp(this.v / 20, 0, 1));
     // Confeti a la festa
     if (circ === 'festa' && Math.random() < dt * 8) {
       const p = Road.world(this.s + 20 + Math.random() * 20, (Math.random() - 0.5) * 12, 7);
@@ -623,6 +629,36 @@ const Race = {
     this.wreck = { t: 0, parts };
   },
 
+  // Arribada: celebració i frenada suau abans del resum
+  arrive() {
+    this.over = true; this.finished = true;
+    this.endDrift();
+    this.arrival = { t: 0 };
+    Sfx.silenceRun(); Sfx.fanfare();
+    UI.toast('ARRIBADA! ' + fmtTime(this.raceT), '#ffcf3a', true);
+    App.confetti();
+    for (let k = 0; k < 3; k++) {
+      const p = Road.world(this.s + 16 + k * 4, (k - 1) * 3.5, 6);
+      this.fx.burst(40, p, 4, Object.assign(this.carVel(0.6), { color: PALETTE_CONFETTI, life: 3, size: 0.12, spd: 4, up: 3, g: 2.5, drag: 1.2 }));
+    }
+  },
+
+  updateArrival(dt) {
+    const A = this.arrival;
+    A.t += dt;
+    this.v = Math.max(0, this.v - dt * 9);
+    this.s += this.v * dt;
+    this.yaw *= 1 - dt * 3;
+    this.steerVis = lerp(this.steerVis, 0, dt * 4);
+    if (Math.random() < dt * 20) {
+      const p = Road.world(this.s + 8 + Math.random() * 6, (Math.random() - 0.5) * 10, 6);
+      this.fx.emit({ x: p.x, y: p.y, z: p.z, vx: Math.random() - 0.5, vy: -0.5, vz: Math.random() - 0.5, life: 3, size: 0.14, color: pick(PALETTE_CONFETTI), g: 1, drag: 1.5 });
+    }
+    this.render(dt, 0);
+    this.car.pilot.armL.rotation.x = this.car.pilot.armR.rotation.x = -2.6 + Math.sin(A.t * 10) * 0.3;
+    if (A.t > 2.6 && !A.done) { A.done = true; this.finish(); }
+  },
+
   updateWreck(dt) {
     const W = this.wreck;
     W.t += dt;
@@ -645,7 +681,7 @@ const Race = {
     Sfx.silenceRun();
     const D = Save.data, S = D.stats, mode = this.mode;
     const m = Math.floor(this.s);
-    const res = { mode, m, score: this.score, bolts: this.bolts, nearMiss: this.nearMiss, maxDrift: this.maxDrift, air: this.airSum, newMedals: [], newSkills: this.newSkills.slice(), unlocks: [], rank: 0, ghostDelta: null };
+    const res = { mode, m, finished: this.finished, time: this.finished ? this.raceT : null, score: this.score, bolts: this.bolts, nearMiss: this.nearMiss, maxDrift: this.maxDrift, air: this.airSum, newMedals: [], newSkills: this.newSkills.slice(), unlocks: [], rank: 0, ghostDelta: null };
     // Cargols i estadístiques
     D.bolts += this.bolts;
     S.boltsTotal += this.bolts; S.driftTotal += this.driftSum; S.hitsTotal += this.hits; S.runs++;
@@ -661,9 +697,10 @@ const Race = {
     D.medals[mode] = Math.max(prev, got);
     // Rècords (top 3)
     const list = D.records[mode] || [];
-    const entry = { m, score: this.score, parts: Object.assign({}, this.equip), date: Date.now() };
+    const entry = { m, time: res.time, score: this.score, parts: Object.assign({}, this.equip), date: Date.now() };
     list.push(entry);
-    list.sort((a, b) => b.m - a.m || b.score - a.score);
+    // Primer qui arriba a meta (menys temps), després qui va més lluny
+    list.sort((a, b) => ((a.time != null) === (b.time != null) ? (a.time != null ? a.time - b.time : b.m - a.m) : (a.time != null ? -1 : 1)) || b.score - a.score);
     res.rank = list.indexOf(entry) + 1;
     D.records[mode] = list.slice(0, 3);
     if (res.rank > 3) res.rank = 0;
