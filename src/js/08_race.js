@@ -655,7 +655,7 @@ const Race = {
       this.fx.emit({ x: p.x, y: p.y, z: p.z, vx: Math.random() - 0.5, vy: -0.5, vz: Math.random() - 0.5, life: 3, size: 0.14, color: pick(PALETTE_CONFETTI), g: 1, drag: 1.5 });
     }
     this.render(dt, 0);
-    this.car.pilot.armL.rotation.x = this.car.pilot.armR.rotation.x = -2.6 + Math.sin(A.t * 10) * 0.3;
+    this.car.pilot.armL.rotation.x = this.car.pilot.armR.rotation.x = 2.2 + Math.sin(A.t * 10) * 0.35;
     if (A.t > 2.6 && !A.done) { A.done = true; this.finish(); }
   },
 
@@ -738,7 +738,7 @@ const Race = {
     pt.head.rotation.y = this.steerVis * 0.35;
     const bump = this.shake > 0.1 ? (Math.random() - 0.5) * this.shake * 0.2 : 0;
     pt.head.position.y = 0.82 + bump;
-    pt.armL.rotation.x = this.air > 0.5 ? -1.8 : 0; pt.armR.rotation.x = this.air > 0.5 ? -1.8 : 0;
+    pt.armL.rotation.x = this.air > 0.5 ? 1.9 : 0; pt.armR.rotation.x = this.air > 0.5 ? 1.9 : 0;
     for (let i = 0; i < pt.scarf.length; i++) {
       const sg = pt.scarf[i];
       sg.rotation.x = (i === 0 ? 0.9 : 0.15) + Math.sin(this.t * (8 + this.v * 0.4) + i * 1.3) * (0.15 + this.v / 120);

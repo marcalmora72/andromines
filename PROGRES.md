@@ -1,8 +1,8 @@
 # PROGRÉS
-**Última sessió:** 2026-12-04 · v0.3
+**Última sessió:** 2026-12-09 · v0.4
 
-**Funciona:** tot el de la v0.2 i, des de la v0.3: meta a la medalla d'Or amb arc ARRIBADA, confeti i fanfàrria; cronòmetre al HUD; rècords i top 3 per temps (els que no arriben, per metres); fantasma desat també en arribar; so de llambordes suavitzat.
+**Funciona:** tot el de la v0.3 i, des de la v0.4: models redissenyats amb molt més detall (13 obstacles, 6 xassissos, 5 tipus de rodes, 5 gadgets, pilot, cargol i clau anglesa). Les parts estàtiques es fusionen en una sola malla: menys crides de dibuix que abans (~100-160 vs ~180-300), a canvi de més triangles (~130-260 k).
 
-**A mig fer / no verificat:** sensació de control i rendiment en mòbils reals; equilibri de dificultat i economia (l'Or és llarg: 950-1800 m); el so només s'ha revisat al codi, no s'ha pogut escoltar.
+**A mig fer / no verificat:** rendiment en mòbils reals amb els models nous; sensació de control; equilibri de dificultat i economia; el so només s'ha revisat al codi.
 
-**Pròxim pas exacte:** comentaris de l'usuari sobre la v0.3.
+**Pròxim pas exacte:** comentaris de l'usuari sobre els models nous (v0.4). Possible continuació: decorats del paisatge (05_road.js).
