@@ -154,6 +154,16 @@ const UI = {
     gb.style.setProperty('--p', (frac * 100).toFixed(0) + '%');
   },
 
+  // Avís anticipat (vent, obstacles mòbils): un sol rètol que es reemplaça
+  warn(text, color, dur) {
+    const el = $('warnChip');
+    el.textContent = text;
+    el.style.setProperty('--c', color || '#ffcf3a');
+    el.classList.add('on');
+    clearTimeout(this.warnTO);
+    this.warnTO = setTimeout(() => el.classList.remove('on'), (dur || 2) * 1000);
+  },
+  warnOff() { clearTimeout(this.warnTO); $('warnChip').classList.remove('on'); },
   toast(text, color, big) {
     const el = document.createElement('div');
     el.className = 'toast' + (big ? ' big' : '');

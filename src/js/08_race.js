@@ -20,6 +20,7 @@ const Race = {
   },
 
   start(opts) {
+    UI.warnOff();
     const D = Save.data;
     this.mode = opts.mode;
     this.equip = Object.assign({}, opts.equip);
@@ -57,7 +58,7 @@ const Race = {
     this.maxDrift = 0; this.driftSum = 0; this.airSum = 0; this.airT = 0; this.usedGadget = false;
     this.lastWrenchLow = false; this.edgeCd = 0; this.shake = 0; this.t = 0; this.over = false; this.wreck = null;
     this.circuits = new Set([this.circuitAt(0)]);
-    this.mudT = 0; this.windT = 3; this.wind = 0; this.onRamp = false; this.medalIdx = 0; this.raceT = 0; this.finished = false; this.arrival = null;
+    this.mudT = 0; this.windT = 3; this.wind = 0; this.windWarnT = 0; this.windNext = 0; this.onRamp = false; this.medalIdx = 0; this.raceT = 0; this.finished = false; this.arrival = null;
     this.goal = MODES[this.mode].medals[2];
     this.gadget = { id: this.equip.gadget, state: this.equip.gadget === 'flag' ? 'none' : 'ready', t: 0 };
     this.nextS = 45; this.nextWrench = 110 + Math.random() * 40; this.nextRamp = 120 + Math.random() * 60; this.nextBolts = 30;
@@ -281,7 +282,18 @@ const Race = {
     // Vent lateral a la costa
     if (C.wind && !bellOn) {
       this.windT -= dt;
-      if (this.windT < 0) { this.wind = (Math.random() < 0.5 ? -1 : 1) * (0.8 + Math.random() * 1.2); this.windT = 5 + Math.random() * 6; this.windDur = 1.6; UI.toast('Ràfega de vent!', '#bfe4f7'); }
+      if (this.windT < 0) {
+        // Primer s'avisa (amb la direcció) i al cap d'un moment bufa
+        const dir = Math.random() < 0.5 ? -1 : 1;
+        this.windNext = dir * (0.8 + Math.random() * 1.2);
+        this.windWarnT = TUNING.windWarn;
+        this.windT = TUNING.windWarn + 5 + Math.random() * 6;
+        UI.warn(dir < 0 ? '« Ràfega de vent' : 'Ràfega de vent »', '#bfe4f7', TUNING.windWarn + 1.6);
+      }
+      if (this.windWarnT > 0) {
+        this.windWarnT -= dt;
+        if (this.windWarnT <= 0) { this.wind = this.windNext; this.windDur = 1.6; }
+      }
       if (this.windDur > 0) { this.windDur -= dt; this.x += this.wind * dt; }
     }
     this.x += Math.sin(this.yaw) * this.v * dt;
@@ -494,6 +506,13 @@ const Race = {
       // Moviments
       if (o.state === 'drive') { o.s += o.vs * dt; }
       if (o.state === 'wait' && o.s - this.s < 42) o.state = 'cross';
+      // Avís anticipat d'obstacles mòbils
+      if (o.kind === 'obs' && o.def.moving && !o.warned && o.s > this.s && o.s - this.s < TUNING.hazardWarnDist) {
+        o.warned = true;
+        const nm = o.def.name;
+        if (o.def.moving === 'cross') UI.warn(o.dir > 0 ? '⚠ ' + nm + ' a la vista! »' : '« ' + nm + ' a la vista! ⚠', '#ffcf3a', 2.2);
+        else UI.warn('⚠ ' + nm + ' al davant!', '#ffcf3a', 2.2);
+      }
       if (o.state === 'cross') { o.x += o.dir * 2.6 * dt; if (Math.abs(o.x) > R + 3 && Math.sign(o.x) === o.dir) o.state = 'gone'; }
       // Animacions
       if (o.kind === 'bolt') { o.mesh.children[0].rotation.y += dt * 4; }
@@ -677,6 +696,7 @@ const Race = {
   },
 
   finish() {
+    UI.warnOff();
     this.active = false;
     Sfx.silenceRun();
     const D = Save.data, S = D.stats, mode = this.mode;

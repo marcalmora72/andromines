@@ -150,6 +150,9 @@ body[data-screen=race] #touchZone{display:block}
 #toasts{position:fixed;left:50%;top:30%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;z-index:8;pointer-events:none;width:92vw}
 .toast{font:20px 'Lilita One',sans-serif;color:var(--c);-webkit-text-stroke:1px #2a1a12;text-shadow:0 2px 0 #2a1a12;animation:toast 1.7s ease forwards;text-align:center}
 .toast.big{font-size:28px;animation-duration:2.6s}
+#warnChip{position:absolute;left:50%;bottom:calc(150px + var(--sab));transform:translate(-50%,10px);opacity:0;transition:opacity .2s,transform .2s;
+ font:20px 'Lilita One',sans-serif;color:var(--c);-webkit-text-stroke:1px #2a1a12;text-shadow:0 2px 0 #2a1a12;background:rgba(42,26,18,.55);padding:6px 16px;border-radius:99px;white-space:nowrap}
+#warnChip.on{opacity:1;transform:translate(-50%,0);animation:pulse .5s infinite alternate}
 #tutHint{position:fixed;left:50%;top:calc(96px + var(--sat));transform:translate(-50%,-20px);opacity:0;transition:.35s;z-index:7;pointer-events:none;
  background:var(--cream);color:var(--ink);font-weight:900;padding:10px 16px;border-radius:12px;box-shadow:0 6px 0 #a76a33;max-width:min(520px,90vw);text-align:center}
 #tutHint small{display:block;font-size:11px;color:#a76a33;letter-spacing:.5px}
@@ -260,6 +263,7 @@ body[data-screen=race] #touchZone{display:block}
   </div>
   <div class="pad" id="padL" aria-hidden="true">‹</div>
   <div class="pad" id="padR" aria-hidden="true">›</div>
+  <div id="warnChip" aria-live="polite"></div>
   <button id="btnGadget" data-state="ready"><b>Gadget</b><small></small></button>
 </section>
 <div id="dmgFlash"></div>

@@ -24,7 +24,9 @@ const TUNING = {
   integrityMax: 100,
   difficultyPer100m: 0.06,
   travessiaEvery: 500,
-  ghostRate: 10             // mostres per segon del fantasma
+  ghostRate: 10,            // mostres per segon del fantasma
+  windWarn: 1.2,            // s d'avís abans que bufi una ràfega
+  hazardWarnDist: 75        // m: distància a què s'avisa d'un obstacle mòbil
 };
 
 // stats: [velocitat, derrapada, resistència] d'1 a 10

@@ -150,6 +150,9 @@ body[data-screen=race] #touchZone{display:block}
 #toasts{position:fixed;left:50%;top:30%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;z-index:8;pointer-events:none;width:92vw}
 .toast{font:20px 'Lilita One',sans-serif;color:var(--c);-webkit-text-stroke:1px #2a1a12;text-shadow:0 2px 0 #2a1a12;animation:toast 1.7s ease forwards;text-align:center}
 .toast.big{font-size:28px;animation-duration:2.6s}
+#warnChip{position:absolute;left:50%;bottom:calc(150px + var(--sab));transform:translate(-50%,10px);opacity:0;transition:opacity .2s,transform .2s;
+ font:20px 'Lilita One',sans-serif;color:var(--c);-webkit-text-stroke:1px #2a1a12;text-shadow:0 2px 0 #2a1a12;background:rgba(42,26,18,.55);padding:6px 16px;border-radius:99px;white-space:nowrap}
+#warnChip.on{opacity:1;transform:translate(-50%,0);animation:pulse .5s infinite alternate}
 #tutHint{position:fixed;left:50%;top:calc(96px + var(--sat));transform:translate(-50%,-20px);opacity:0;transition:.35s;z-index:7;pointer-events:none;
  background:var(--cream);color:var(--ink);font-weight:900;padding:10px 16px;border-radius:12px;box-shadow:0 6px 0 #a76a33;max-width:min(520px,90vw);text-align:center}
 #tutHint small{display:block;font-size:11px;color:#a76a33;letter-spacing:.5px}
@@ -260,6 +263,7 @@ body[data-screen=race] #touchZone{display:block}
   </div>
   <div class="pad" id="padL" aria-hidden="true">‹</div>
   <div class="pad" id="padR" aria-hidden="true">›</div>
+  <div id="warnChip" aria-live="polite"></div>
   <button id="btnGadget" data-state="ready"><b>Gadget</b><small></small></button>
 </section>
 <div id="dmgFlash"></div>
@@ -321,7 +325,9 @@ const TUNING = {
   integrityMax: 100,
   difficultyPer100m: 0.06,
   travessiaEvery: 500,
-  ghostRate: 10             // mostres per segon del fantasma
+  ghostRate: 10,            // mostres per segon del fantasma
+  windWarn: 1.2,            // s d'avís abans que bufi una ràfega
+  hazardWarnDist: 75        // m: distància a què s'avisa d'un obstacle mòbil
 };
 
 // stats: [velocitat, derrapada, resistència] d'1 a 10
@@ -2319,6 +2325,7 @@ const Race = {
   },
 
   start(opts) {
+    UI.warnOff();
     const D = Save.data;
     this.mode = opts.mode;
     this.equip = Object.assign({}, opts.equip);
@@ -2356,7 +2363,7 @@ const Race = {
     this.maxDrift = 0; this.driftSum = 0; this.airSum = 0; this.airT = 0; this.usedGadget = false;
     this.lastWrenchLow = false; this.edgeCd = 0; this.shake = 0; this.t = 0; this.over = false; this.wreck = null;
     this.circuits = new Set([this.circuitAt(0)]);
-    this.mudT = 0; this.windT = 3; this.wind = 0; this.onRamp = false; this.medalIdx = 0; this.raceT = 0; this.finished = false; this.arrival = null;
+    this.mudT = 0; this.windT = 3; this.wind = 0; this.windWarnT = 0; this.windNext = 0; this.onRamp = false; this.medalIdx = 0; this.raceT = 0; this.finished = false; this.arrival = null;
     this.goal = MODES[this.mode].medals[2];
     this.gadget = { id: this.equip.gadget, state: this.equip.gadget === 'flag' ? 'none' : 'ready', t: 0 };
     this.nextS = 45; this.nextWrench = 110 + Math.random() * 40; this.nextRamp = 120 + Math.random() * 60; this.nextBolts = 30;
@@ -2580,7 +2587,18 @@ const Race = {
     // Vent lateral a la costa
     if (C.wind && !bellOn) {
       this.windT -= dt;
-      if (this.windT < 0) { this.wind = (Math.random() < 0.5 ? -1 : 1) * (0.8 + Math.random() * 1.2); this.windT = 5 + Math.random() * 6; this.windDur = 1.6; UI.toast('Ràfega de vent!', '#bfe4f7'); }
+      if (this.windT < 0) {
+        // Primer s'avisa (amb la direcció) i al cap d'un moment bufa
+        const dir = Math.random() < 0.5 ? -1 : 1;
+        this.windNext = dir * (0.8 + Math.random() * 1.2);
+        this.windWarnT = TUNING.windWarn;
+        this.windT = TUNING.windWarn + 5 + Math.random() * 6;
+        UI.warn(dir < 0 ? '« Ràfega de vent' : 'Ràfega de vent »', '#bfe4f7', TUNING.windWarn + 1.6);
+      }
+      if (this.windWarnT > 0) {
+        this.windWarnT -= dt;
+        if (this.windWarnT <= 0) { this.wind = this.windNext; this.windDur = 1.6; }
+      }
       if (this.windDur > 0) { this.windDur -= dt; this.x += this.wind * dt; }
     }
     this.x += Math.sin(this.yaw) * this.v * dt;
@@ -2793,6 +2811,13 @@ const Race = {
       // Moviments
       if (o.state === 'drive') { o.s += o.vs * dt; }
       if (o.state === 'wait' && o.s - this.s < 42) o.state = 'cross';
+      // Avís anticipat d'obstacles mòbils
+      if (o.kind === 'obs' && o.def.moving && !o.warned && o.s > this.s && o.s - this.s < TUNING.hazardWarnDist) {
+        o.warned = true;
+        const nm = o.def.name;
+        if (o.def.moving === 'cross') UI.warn(o.dir > 0 ? '⚠ ' + nm + ' a la vista! »' : '« ' + nm + ' a la vista! ⚠', '#ffcf3a', 2.2);
+        else UI.warn('⚠ ' + nm + ' al davant!', '#ffcf3a', 2.2);
+      }
       if (o.state === 'cross') { o.x += o.dir * 2.6 * dt; if (Math.abs(o.x) > R + 3 && Math.sign(o.x) === o.dir) o.state = 'gone'; }
       // Animacions
       if (o.kind === 'bolt') { o.mesh.children[0].rotation.y += dt * 4; }
@@ -2976,6 +3001,7 @@ const Race = {
   },
 
   finish() {
+    UI.warnOff();
     this.active = false;
     Sfx.silenceRun();
     const D = Save.data, S = D.stats, mode = this.mode;
@@ -3244,6 +3270,16 @@ const UI = {
     gb.style.setProperty('--p', (frac * 100).toFixed(0) + '%');
   },
 
+  // Avís anticipat (vent, obstacles mòbils): un sol rètol que es reemplaça
+  warn(text, color, dur) {
+    const el = $('warnChip');
+    el.textContent = text;
+    el.style.setProperty('--c', color || '#ffcf3a');
+    el.classList.add('on');
+    clearTimeout(this.warnTO);
+    this.warnTO = setTimeout(() => el.classList.remove('on'), (dur || 2) * 1000);
+  },
+  warnOff() { clearTimeout(this.warnTO); $('warnChip').classList.remove('on'); },
   toast(text, color, big) {
     const el = document.createElement('div');
     el.className = 'toast' + (big ? ' big' : '');
