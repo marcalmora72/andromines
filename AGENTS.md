@@ -40,4 +40,4 @@ Identificadors en anglès, comentaris i textos en català. Valors ajustables a `
 5. Rècord, medalles, cargols i fantasma es desen i persisteixen en recarregar.
 
 ## Repositori
-Sense remot. L'historial complet es desa com a `git bundle` a `/mnt/project-files/andromines/andromines.bundle` (recupera'l amb `git clone andromines.bundle`). Branca `prototip-2d-lateral`: versió 2D aturada.
+Remot: https://github.com/marcalmora72/andromines (públic, branca `main`). Des d'aquí es pot fer push de commits, però no d'etiquetes (el proxy les refusa): les etiquetes v0.1–v0.5 viuen al `git bundle` de `/mnt/project-files/andromines/andromines.bundle`, que es manté com a còpia completa. La branca `prototip-2d-lateral` (versió 2D aturada) no és a cap dels dos.
