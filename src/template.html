@@ -97,6 +97,31 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .records ol{margin:0;padding-left:22px;display:grid;gap:6px}
 .records li span{margin-left:8px;font-size:13px}.records li small{display:block;font-size:12px;opacity:.7}
 .note{font-size:14px;margin:4px 2px}
+
+#wsTip{margin:0 10px 8px;border:0;border-radius:12px;min-height:52px;padding:9px 14px;text-align:left;font-weight:900;font-size:15px;color:var(--ink);background:linear-gradient(#ffe05a,#ffcf3a);box-shadow:0 3px 0 #a76a33}
+#wsTip small{display:block;font-size:12px;opacity:.75}
+#wsTip:active{transform:translateY(2px)}
+#btnUndo{border:0;border-radius:10px;min-height:48px;padding:8px 14px;font-weight:900;background:rgba(255,255,255,.16);color:var(--cream)}
+.card{min-height:78px;border-radius:14px;padding:12px}
+.card:active{transform:scale(.985)}
+.card .picon{flex:none;width:54px;height:54px;display:grid;place-items:center;font-size:30px;border-radius:14px;background:#f3e3c3;box-shadow:inset 0 -3px 0 rgba(0,0,0,.12)}
+.card.sel .picon{background:#ffdf8a}
+.card.just{animation:justapplied .7s ease}
+@keyframes justapplied{30%{box-shadow:0 0 0 4px var(--green);transform:scale(1.02)}}
+.cbody b{font-size:16px}
+.cmp{display:flex;gap:5px;flex-wrap:wrap;margin-top:3px}
+.cmp i{font-style:normal;font-size:12px;font-weight:900;padding:3px 8px;border-radius:99px;background:#efe2c8}
+.cmp i.up{background:#cdeeda;color:#17663a}.cmp i.down{background:#f8d2cf;color:#9c2622}.cmp i.same{opacity:.65}
+.tag{min-height:44px;font-size:14px;padding:8px 13px}
+.tag.act{background:var(--green);color:#fff}
+.tag.buy{background:var(--sun);color:var(--ink)}
+.tag.poor{background:#e2d3b4;color:#7a5a30;opacity:1}
+#equipName{display:flex;gap:5px;flex-wrap:wrap;padding:8px 12px 0;opacity:1}
+#equipName .eqchip{font-size:12px;font-weight:900;background:rgba(255,255,255,.13);border-radius:99px;padding:4px 10px;white-space:nowrap}
+.tabs button{min-height:52px;font-size:15px;border-radius:12px 12px 0 0}
+.phead button{min-height:48px}
+.pfoot label,.pfoot .small{min-height:48px}
+#wsBolts{font-size:17px;padding:8px 14px}
 .pfoot{padding:10px 12px;display:grid;gap:8px;background:rgba(0,0,0,.2)}
 .pfoot .opts{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;font-weight:800}
 .pfoot label{display:flex;align-items:center;gap:8px;min-height:40px}
@@ -201,9 +226,11 @@ body[data-screen=race] #touchZone{display:block}
 
 /* Vertical: panell del taller a baix i HUD compacte que no tapi la baixada */
 @media (max-aspect-ratio:1/1){
- #workshop .panel{left:calc(8px + var(--sal));right:calc(8px + var(--sar));top:auto;width:auto;height:min(64vh,64dvh);bottom:calc(8px + var(--sab))}
+ #workshop .panel{left:calc(8px + var(--sal));right:calc(8px + var(--sar));top:auto;width:auto;height:min(70vh,70dvh);bottom:calc(8px + var(--sab))}
  .wsTitle{display:none}
- #equipName{display:none}
+ #equipName{padding-top:6px}
+ #equipName .eqchip{font-size:11px;padding:3px 8px}
+ .card .picon{width:48px;height:48px;font-size:26px}
  #stats{grid-template-columns:1fr 1fr 1fr;gap:8px}
  .stat{grid-template-columns:1fr auto}
  .stat .bar{grid-column:1/-1;order:3}
@@ -263,7 +290,7 @@ body[data-screen=race] #touchZone{display:block}
   <div class="menuinfo">
     <span class="pill"><span class="bolt"></span><span id="menuBolts">0</span> cargols</span>
     <span class="pill" id="menuMode">Carretera de Costa</span>
-    <span class="pill" id="menuVersion">v0.7</span>
+    <span class="pill" id="menuVersion">v0.8</span>
     <button class="btnMute">So: sí</button>
   </div>
 </section>
@@ -274,8 +301,9 @@ body[data-screen=race] #touchZone{display:block}
     <div class="phead"><button id="btnBack" aria-label="Tornar al menú">Menú</button><h2>Taller</h2><span class="pill" id="wsBolts"></span></div>
     <div id="equipName"></div>
     <div id="stats"></div>
+    <button id="wsTip" hidden></button>
     <div class="tabs" role="tablist">
-      <button data-tab="chassis">Xassís</button><button data-tab="wheels">Rodes</button><button data-tab="gadget">Gadget</button><button data-tab="circuit">Circuit</button>
+      <button data-tab="chassis">🛒 Xassís</button><button data-tab="wheels">🛞 Rodes</button><button data-tab="gadget">🧯 Gadget</button><button data-tab="circuit">🏁 Circuit</button>
     </div>
     <div id="partList"></div>
     <div class="pfoot">
@@ -284,6 +312,7 @@ body[data-screen=race] #touchZone{display:block}
         <button class="small" id="btnTut">Tutorial</button>
         <button class="small btnMute">So: sí</button>
       </div>
+      <button id="btnUndo" hidden></button>
       <button class="sign go" id="btnGo">BAIXAR! <small id="wsMode" style="font:14px Nunito;display:block"></small></button>
     </div>
   </div>

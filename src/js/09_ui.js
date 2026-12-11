@@ -1,9 +1,18 @@
 // ===== Interfície (DOM): menú, taller, HUD, resultats i avisos =====
 const $ = (id) => document.getElementById(id);
 
+const PART_ICONS = {
+  crate: '📦', barrel: '🛢️', tub: '🛁', cart: '🛒', boiler: '🚂', bed: '🛏️',
+  barrow: '🛞', scooter: '🛴', bike: '🚲', oldcart: '🐴', mono: '🎪',
+  flag: '🚩', extinguisher: '🧯', horn: '📯', fan: '🌀', bell: '🔔'
+};
+const STAT_SHORT = ['Vel.', 'Derr.', 'Resist.'];
+
 const UI = {
   tab: 'chassis',
   hudT: 0,
+  undoEquip: null,     // muntatge anterior, per desfer amb un toc (sense tocar l'economia)
+  justApplied: null,   // peça acabada de muntar, per ressaltar-la
 
   init() {
     $('btnTaller').onclick = () => { Sfx.init(); Sfx.click(); App.go('workshop'); };
@@ -45,7 +54,18 @@ const UI = {
   // ---------- Taller ----------
   renderWorkshop() {
     const D = Save.data;
-    $('wsBolts').innerHTML = this.boltIcon() + D.bolts;
+    $('wsBolts').innerHTML = this.boltIcon() + D.bolts + ' cargols';
+    this.renderWsTip(D);
+    const undoBtn = $('btnUndo');
+    if (this.undoEquip && JSON.stringify(this.undoEquip) !== JSON.stringify(D.equip)) {
+      undoBtn.hidden = false;
+      undoBtn.textContent = '↩ Desfer muntatge (torna a ' + PARTS[this.undoEquip[this.undoCat || 'chassis']].name + ')';
+      undoBtn.onclick = () => {
+        D.equip = Object.assign({}, this.undoEquip); this.undoEquip = null;
+        Save.store(); Sfx.click(); World.setWorkshopCar(D.equip);
+        this.toast('Muntatge desfet', '#bfe4f7'); this.renderWorkshop();
+      };
+    } else undoBtn.hidden = true;
     document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === this.tab));
     $('ghostToggle').checked = D.ghostOn;
     const list = $('partList');
@@ -57,37 +77,88 @@ const UI = {
           '<span class="swatch ' + k + '"></span><span class="cbody"><b>' + esc(M2.name) + '</b>' +
           '<small>' + (C ? esc(C.time) : 'Canvi de circuit cada 500 m') + '</small>' +
           '<span class="medals">' + [0, 1, 2].map((i) => '<i class="medal m' + i + (med > i ? ' got' : '') + '" title="' + MEDAL_NAMES[i] + ' ' + M2.medals[i] + ' m"></i><em>' + M2.medals[i] + ' m</em>').join('') + '</span>' +
-          '<small>' + (rec ? 'Rècord: ' + (rec.time != null ? fmtTime(rec.time) + ' (a meta)' : rec.m + ' m') : 'Encara sense rècord') + '</small></span></button>';
+          '<small>' + (rec ? 'Rècord: ' + (rec.time != null ? fmtTime(rec.time) + ' (a meta)' : rec.m + ' m') : 'Encara sense rècord') + '</small></span>' +
+          (D.mode === k ? '<span class="tag on">✓ Triat</span>' : '<span class="tag act">Tria →</span>') + '</button>';
       }).join('') + this.recordsHtml(D.mode);
       list.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { Sfx.click(); D.mode = b.dataset.mode; Save.store(); this.renderWorkshop(); });
     } else {
-      const ids = Object.keys(PARTS).filter((id) => PARTS[id].cat === this.tab);
+      // Ordre amable: muntada, teves, assequibles (barates primer), cares i secretes al final
+      const rank = (id) => {
+        const P = PARTS[id];
+        if (D.equip[P.cat] === id) return 0;
+        if (Save.isOwned(id)) return 1;
+        if (P.price) return D.bolts >= P.price ? 2 : 3;
+        return 4;
+      };
+      const ids = Object.keys(PARTS).filter((id) => PARTS[id].cat === this.tab)
+        .sort((a, b) => rank(a) - rank(b) || (PARTS[a].price || 0) - (PARTS[b].price || 0));
+      const nowSt = Race.statsOf(D.equip);
       list.innerHTML = ids.map((id) => {
         const P = PARTS[id], owned = Save.isOwned(id), eq = D.equip[P.cat] === id;
-        let status = '';
-        if (eq) status = '<span class="tag on">Muntada</span>';
-        else if (owned) status = '<span class="tag">Muntar</span>';
-        else if (P.price) status = '<span class="tag buy' + (D.bolts >= P.price ? '' : ' poor') + '">' + this.boltIcon() + P.price + '</span>';
-        let extra = '';
-        if (P.secret && !owned) {
+        const secretLocked = P.secret && !owned;
+        let status = '', extra = '';
+        if (eq) status = '<span class="tag on">✓ Muntada</span>';
+        else if (owned) status = '<span class="tag act">Muntar →</span>';
+        else if (P.price && D.bolts >= P.price) status = '<span class="tag buy">Comprar i muntar ' + this.boltIcon() + P.price + '</span>';
+        else if (P.price) status = '<span class="tag poor">🔩 ' + P.price + ' · falten ' + (P.price - D.bolts) + '</span>';
+        if (secretLocked) {
           const pr = clamp(SECRETS[P.secret].progress(D), 0, 1);
-          extra = '<span class="secret">Secreta: ' + esc(SECRETS[P.secret].text) + '</span><span class="prog"><i style="width:' + (pr * 100).toFixed(0) + '%"></i></span>';
-          status = '<span class="tag lock">' + Math.floor(pr * 100) + '%</span>';
+          extra = '<span class="secret">🔒 Secreta: ' + esc(SECRETS[P.secret].text) + '</span><span class="prog"><i style="width:' + (pr * 100).toFixed(0) + '%"></i></span>';
+          status = '<span class="tag lock">🔒 ' + Math.floor(pr * 100) + '%</span>';
         }
-        const st = P.stats;
-        return '<button class="card part' + (eq ? ' sel' : '') + (owned ? '' : ' locked') + '" data-id="' + id + '">' +
-          '<span class="cbody"><b>' + esc(P.secret && !owned ? '???' : P.name) + '</b><small>' + esc(P.secret && !owned ? 'Peça especial' : P.desc) + '</small>' +
-          '<span class="mini">V ' + st[0] + ' · D ' + st[1] + ' · R ' + st[2] + '</span>' + extra + '</span>' + status + '</button>';
+        // Comparativa abans → després de la combinació sencera (només si canvia alguna cosa)
+        let cmp = '';
+        if (!eq && !secretLocked) {
+          const cand = Object.assign({}, D.equip); cand[P.cat] = id;
+          const after = Race.statsOf(cand);
+          cmp = '<span class="cmp">' + after.map((v, i) => {
+            const d = v - nowSt[i];
+            return '<i class="' + (d > 0 ? 'up' : d < 0 ? 'down' : 'same') + '">' + STAT_SHORT[i] + ' ' + nowSt[i] + '→' + v + (d > 0 ? ' ▲' : d < 0 ? ' ▼' : '') + '</i>';
+          }).join('') + '</span>';
+        }
+        return '<button class="card part' + (eq ? ' sel' : '') + (owned ? '' : ' locked') + (this.justApplied === id ? ' just' : '') + '" data-id="' + id + '" aria-label="' + esc(secretLocked ? 'Peça secreta' : P.name) + '">' +
+          '<span class="picon" aria-hidden="true">' + (secretLocked ? '🔒' : (PART_ICONS[id] || '🔧')) + '</span>' +
+          '<span class="cbody"><b>' + esc(secretLocked ? '???' : P.name) + '</b><small>' + esc(secretLocked ? 'Peça especial: fes el repte per guanyar-la' : P.desc) + '</small>' +
+          cmp + extra + '</span>' + status + '</button>';
       }).join('');
+      this.justApplied = null;
       list.querySelectorAll('[data-id]').forEach((b) => b.onclick = () => this.choosePart(b.dataset.id));
     }
     // Estadístiques de la combinació
     const st = Race.statsOf(D.equip);
     $('stats').innerHTML = ['Velocitat', 'Derrapada', 'Resistència'].map((n, i) =>
       '<div class="stat"><span>' + n + '</span><span class="bar"><i style="width:' + st[i] * 10 + '%"></i></span><b>' + st[i] + '</b></div>').join('');
-    $('equipName').textContent = PARTS[D.equip.chassis].name + ' · ' + PARTS[D.equip.wheels].name + ' · ' + PARTS[D.equip.gadget].name;
+    $('equipName').innerHTML = ['chassis', 'wheels', 'gadget'].map((c) =>
+      '<span class="eqchip">' + (PART_ICONS[D.equip[c]] || '🔧') + ' ' + esc(PARTS[D.equip[c]].name) + '</span>').join('');
     $('wsMode').textContent = MODES[D.mode].name;
     $('btnTut').textContent = D.tutorialDone ? 'Repetir el tutorial' : 'Tutorial';
+  },
+
+  // Recomanació: la millora assequible més barata; si no, el proper objectiu
+  renderWsTip(D) {
+    const tip = $('wsTip');
+    const buyable = Object.keys(PARTS).filter((id) => PARTS[id].price && !Save.isOwned(id))
+      .sort((a, b) => PARTS[a].price - PARTS[b].price);
+    if (!buyable.length) {
+      tip.hidden = false;
+      tip.innerHTML = '🎉 Ja tens totes les peces de botiga!<small>Només queden les secretes: mira el seu progrés a cada pestanya.</small>';
+      tip.onclick = () => { Sfx.click(); };
+      return;
+    }
+    const id = buyable[0], P = PARTS[id];
+    tip.hidden = false;
+    if (D.bolts >= P.price) {
+      tip.innerHTML = '⭐ Millora següent: ' + (PART_ICONS[id] || '') + ' ' + esc(P.name) + ' · 🔩 ' + P.price +
+        '<small>La pots comprar ara. Toca per anar-hi.</small>';
+    } else {
+      tip.innerHTML = '🔩 Proper objectiu: ' + (PART_ICONS[id] || '') + ' ' + esc(P.name) + ' · 🔩 ' + P.price +
+        '<small>Et falten ' + (P.price - D.bolts) + ' cargols. Toca per veure-la.</small>';
+    }
+    tip.onclick = () => {
+      Sfx.click(); this.tab = P.cat; this.renderWorkshop();
+      const card = document.querySelector('[data-id="' + id + '"]');
+      if (card) { card.scrollIntoView({ block: 'center', behavior: 'smooth' }); card.classList.add('just'); }
+    };
   },
 
   recordsHtml(mode) {
@@ -99,16 +170,22 @@ const UI = {
 
   choosePart(id) {
     const D = Save.data, P = PARTS[id];
+    if (D.equip[P.cat] === id) { Sfx.click(); this.toast('✓ Ja la portes muntada', '#5dff9a'); return; }
     if (Save.isOwned(id)) {
+      this.undoEquip = Object.assign({}, D.equip); this.undoCat = P.cat;
       D.equip[P.cat] = id; Save.store(); Sfx.click();
       World.setWorkshopCar(D.equip);
+      this.justApplied = id;
+      this.toast('✓ Muntada: ' + P.name, '#5dff9a');
     } else if (P.price) {
       if (D.bolts >= P.price) {
+        this.undoEquip = Object.assign({}, D.equip); this.undoCat = P.cat;
         D.bolts -= P.price; D.owned[id] = true; D.equip[P.cat] = id; Save.store();
         Sfx.buy(); World.setWorkshopCar(D.equip);
-        this.toast('Comprada: ' + P.name, '#ffcf3a', true);
-      } else { Sfx.error(); this.toast('Et falten ' + (P.price - D.bolts) + ' cargols', '#e8423f'); }
-    } else { Sfx.error(); this.toast('Peça secreta: ' + SECRETS[P.secret].text, '#bfe4f7'); }
+        this.justApplied = id;
+        this.toast('🎉 Comprada i muntada: ' + P.name, '#ffcf3a', true);
+      } else { Sfx.error(); this.toast('Et falten ' + (P.price - D.bolts) + ' cargols per ' + P.name, '#e8423f'); }
+    } else { Sfx.error(); this.toast('🔒 Peça secreta: ' + SECRETS[P.secret].text, '#bfe4f7'); }
     this.renderWorkshop();
   },
 
