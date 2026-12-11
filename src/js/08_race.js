@@ -7,6 +7,8 @@ const Race = {
   setup() {
     this.fx = new Particles(World.scene, 420);
     this.lines = new SpeedLines(World.scene, 40);
+    this.crowd = new Crowd(World.scene, World.mobile ? 56 : 72);
+    this.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   },
 
   statsOf(equip) {
@@ -34,6 +36,7 @@ const Race = {
     for (const o of this.objs) this.releaseObj(o);
     this.objs = [];
     this.fx.clear();
+    if (this.crowd) this.crowd.reset();
     if (this.car) World.scene.remove(this.car.root);
     this.car = buildAndromina(this.equip, false);
     this.car.root.traverse((o) => { if (o.isMesh && o !== this.car.shadow) o.castShadow = true; });
@@ -213,7 +216,13 @@ const Race = {
       const before = Math.ceil(this.countdown);
       this.countdown -= dt;
       const after = Math.ceil(this.countdown);
-      if (after !== before) { UI.countdown(after > 0 ? after : 'JA!'); Sfx.countdown(after <= 0); }
+      if (after !== before) {
+        UI.countdown(after > 0 ? after : 'JA!'); Sfx.countdown(after <= 0);
+        if (after <= 0 && !this.reducedMotion) for (const side of [-1, 1]) {
+          const p = Road.world(6, side * (TUNING.roadHalf + 1), 3.2);
+          this.fx.burst(26, p, 1.5, { color: PALETTE_CONFETTI, life: 2.4, size: 0.13, spd: 3, up: 5, g: 3, drag: 1.2 });
+        }
+      }
       this.render(dt, 0);
       return;
     }
@@ -235,7 +244,7 @@ const Race = {
     if (steer !== 0 && steer === this.holdDir) this.hold += dt; else { this.hold = 0; this.holdDir = steer; }
     const bellOn = this.gadget.id === 'bell' && this.gadget.state === 'active';
     if (!this.drifting && steer !== 0 && this.hold > TUNING.driftHold && this.v > TUNING.driftMinSpeed && this.air <= 0) {
-      this.drifting = true; this.driftDir = steer; this.driftT = 0;
+      this.drifting = true; this.driftDir = steer; this.driftT = 0; this.driftConfetti = false;
     }
     if (this.drifting && (steer !== this.driftDir || this.air > 0.3)) this.endDrift();
     const mono = this.equip.wheels === 'mono';
@@ -261,6 +270,13 @@ const Race = {
       const loss = this.equip.chassis === 'boiler' ? 0.3 : 1;
       this.v -= TUNING.driftSpeedLoss * loss * dt;
       if (this.driftT > 3 && !Save.data.skills.longDrift) this.skill('longDrift');
+      if (this.driftT > 2 && !this.driftConfetti) {
+        this.driftConfetti = true;
+        if (!this.reducedMotion) {
+          const p = Road.world(this.s + 4, this.x, 2.6);
+          this.fx.burst(22, p, 2, Object.assign(this.carVel(0.7), { color: PALETTE_CONFETTI, life: 1.8, size: 0.12, spd: 3, up: 4, g: 3, drag: 1 }));
+        }
+      }
     }
     this.driftVis = lerp(this.driftVis, this.drifting ? this.driftDir * 0.55 : 0, clamp(dt * 6, 0, 1));
     this.steerVis = lerp(this.steerVis, steer, clamp(dt * 8, 0, 1));
@@ -385,6 +401,11 @@ const Race = {
       this.fx.emit({ x: p.x, y: p.y, z: p.z, vy: -0.5, vx: Math.random() - 0.5, vz: Math.random() - 0.5, life: 4, size: 0.12, color: pick(PALETTE_CONFETTI), g: 0.8, drag: 1.5 });
     }
 
+    // Paperets que cauen a Festa Major (ambient, sense tapar obstacles)
+    if (circ === 'festa' && !this.reducedMotion && Math.random() < dt * 5) {
+      const p = Road.world(this.s + 14 + Math.random() * 26, (Math.random() < 0.5 ? -1 : 1) * (R + 0.6), 4.5 + Math.random() * 2);
+      this.fx.emit({ x: p.x, y: p.y, z: p.z, vx: (Math.random() - 0.5) * 1.4, vy: -0.4, vz: (Math.random() - 0.5) * 1.4, life: 3.2, size: 0.12, color: pick(PALETTE_CONFETTI), g: 0.9, drag: 1.6 });
+    }
     Sfx.update({ speed: this.v, surface: C.road, drifting: this.drifting, air: this.air > 0.05, hiss: gd.state === 'active' && gd.id === 'extinguisher', fan: gd.state === 'active' && gd.id === 'fan', fanIdle: gd.id === 'fan' });
     Sfx.tickAmbience(this.t);
     this.render(dt, steer);
@@ -796,13 +817,21 @@ const Race = {
     cam.position.copy(this.cam.pos);
     this.shake *= Math.exp(-dt * 5);
     if (this.shake > 0.01) cam.position.add(new THREE.Vector3((Math.random() - 0.5) * this.shake * 0.5, (Math.random() - 0.5) * this.shake * 0.5, 0));
+    if (!this.reducedMotion && this.air <= 0 && this.v > 20) cam.position.y += Math.sin(this.t * (9 + this.v * 0.4)) * 0.018 * clamp((this.v - 20) / 10, 0, 1);
     cam.lookAt(p.x + fx * 5 + Math.cos(fH) * this.driftVis * 0.6, p.y - this.air * 0.3 + 1.1, p.z + fz * 5 + Math.sin(fH) * this.driftVis * 0.6);
-    const fovT = (portrait ? 72 : 60) + clamp(this.v - 10, 0, 30) * 0.55 + (this.gadget.state === 'active' && this.gadget.id === 'extinguisher' ? 6 : 0);
+    const fovK = this.reducedMotion ? 0.08 : 0.38;
+    const fovT = (portrait ? 72 : 60) + clamp(this.v - 10, 0, 30) * fovK + (this.gadget.state === 'active' && this.gadget.id === 'extinguisher' ? 4 : 0);
     this.cam.fov = lerp(this.cam.fov, fovT, 1 - Math.exp(-dt * 3));
     if (Math.abs(cam.fov - this.cam.fov) > 0.05) { cam.fov = this.cam.fov; cam.updateProjectionMatrix(); }
     World.follow(car.root.position, Road.sample(this.s).y);
+    if (this.crowd) this.crowd.update(this.t, this.s, this.circuitAt, this.goal);
+    // Fanalets amb tremolor suau i feixos de llum que respiren (bosc)
+    if (Road.mats) {
+      Road.mats.glow.color.setScalar(this.reducedMotion ? 1 : 0.93 + Math.sin(this.t * 7.3) * 0.05 + Math.sin(this.t * 13.7) * 0.02);
+      Road.mats.shaft.opacity = this.reducedMotion ? 0.18 : 0.16 + Math.sin(this.t * 0.9) * 0.04;
+    }
     this.fx.update(dt);
-    this.lines.update(dt, cam, this.v, (this.v - 20) / 14);
+    this.lines.update(dt, cam, this.v, this.reducedMotion ? 0 : (this.v - 16) / 12);
   }
 };
 const MEDAL_COLORS = ['#d08a4a', '#c9d1dc', '#ffcf3a'];

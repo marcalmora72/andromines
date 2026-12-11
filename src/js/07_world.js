@@ -40,6 +40,20 @@ const World = {
     this.sea.rotation.x = -Math.PI / 2;
     s.add(this.sea);
 
+    // Núvols baixos instanciats (1 draw call), a la deriva lenta
+    this.clouds = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1),
+      new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.82, fog: false }), 42);
+    this.clouds.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.clouds.frustumCulled = false;
+    this.cloudData = [];
+    for (let i = 0; i < 14; i++) {
+      const cx = (hash(i, 91) - 0.5) * 520, cz = (hash(i, 92) - 0.5) * 520, cy = 42 + hash(i, 93) * 34, cs = 9 + hash(i, 94) * 14;
+      for (let k = 0; k < 3; k++) this.cloudData.push({ x: cx + (k - 1) * cs * 0.75, y: cy + (k === 1 ? cs * 0.16 : 0), z: cz + (hash(i, 95 + k) - 0.5) * cs * 0.5, s: cs * (k === 1 ? 1 : 0.68) });
+    }
+    this._cm = new THREE.Matrix4(); this._cq = new THREE.Quaternion();
+    this._cv = new THREE.Vector3(); this._cs = new THREE.Vector3();
+    s.add(this.clouds);
+
     this.env = { sky: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), amb: new THREE.Color(), dens: 0.009, sunI: 1, ambI: 0.6, w: { costa: 1, bosc: 0, festa: 0 } };
     this.setEnvInstant('costa');
     this.buildWorkshop();
@@ -89,6 +103,20 @@ const World = {
     this.sun.target.position.copy(pos);
     this.skyMat.uniforms.sunDir.value.set(-sd.x, 0.12, -sd.z).normalize();
     this.sea.position.set(pos.x, roadY - 24, pos.z);
+    // Núvols: embolcall al voltant del jugador i deriva lenta amb el vent
+    if (this.clouds) {
+      const t = performance.now() * 0.001, W = 520;
+      for (let i = 0; i < this.cloudData.length; i++) {
+        const c = this.cloudData[i];
+        let dx = (c.x + t * 1.1 - pos.x) % W; if (dx > W / 2) dx -= W; if (dx < -W / 2) dx += W;
+        let dz = (c.z - pos.z) % W; if (dz > W / 2) dz -= W; if (dz < -W / 2) dz += W;
+        this._cv.set(pos.x + dx, roadY + c.y, pos.z + dz);
+        this._cs.set(c.s, c.s * 0.34, c.s * 0.62);
+        this._cm.compose(this._cv, this._cq, this._cs);
+        this.clouds.setMatrixAt(i, this._cm);
+      }
+      this.clouds.instanceMatrix.needsUpdate = true;
+    }
   },
 
   // --- Escena del taller: plataforma de fusta en una plaça de festa major

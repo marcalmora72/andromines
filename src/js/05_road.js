@@ -363,11 +363,11 @@ const Road = {
     // Elements del paisatge
     const acc = new GeoAcc(), glow = new GeoAcc(), shaft = new GeoAcc();
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc3 = new THREE.Vector3(), pos = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-    const place = (tpl, i, lat, y, rotY, s, tint, target) => {
+    const place = (tpl, i, lat, y, rotY, s, tint, target, sy) => {
       const h = this.ph[i], rx = Math.cos(h), rz = Math.sin(h);
       pos.set(this.px[i] + rx * lat, this.py[i] + y, this.pz[i] + rz * lat);
       q.setFromAxisAngle(up, -h + (rotY || 0));
-      sc3.set(s || 1, s || 1, s || 1);
+      sc3.set(s || 1, (s || 1) * (sy || 1), s || 1);
       m.compose(pos, q, sc3);
       (target || acc).add(tpl, m, tint);
     };
@@ -387,7 +387,6 @@ const Road = {
         if (li % 3 === 1 && hash(i, 3) < 0.55) {
           const side = hash(i, 4) < 0.5 ? -1 : 1;
           place(T.hay, i, side * (R + 0.9), 0.16, 0, 1);
-          if (hash(i, 6) < 0.7) place(T.people[(hash(i, 9) * 6) | 0], i, side * (R + 2.3), 0.16, side > 0 ? -Math.PI / 2 : Math.PI / 2, 1);
         }
         if (li % 7 === 3) place(T.pot, i, (hash(i, 8) < 0.5 ? -1 : 1) * (R + 3.0), 0.16, 0, 1);
       } else if (circ === 'bosc') {
@@ -395,25 +394,19 @@ const Road = {
           if (hash(i, side + 20) < 0.5) {
             const lat = R + 4 + hash(i, side + 21) * 22;
             const yy = lat < R + 8 ? 0.5 : lat < R + 20 ? 1.8 : 4;
-            place(T.pine, i, side * lat, yy - 0.3, hash(i, 2) * 6, 0.8 + hash(i, side + 22) * 0.9);
+            place(T.pine, i, side * lat, yy - 0.3, hash(i, 2) * 6, 0.8 + hash(i, side + 22) * 0.9, null, null, 0.8 + hash(i, side + 23) * 0.55);
           }
           if (hash(i, side + 30) < 0.07) place(T.rock, i, side * (R + 3 + hash(i, 31) * 3), 0.1, hash(i, 32) * 6, 0.6 + hash(i, 33));
         }
         if (li % 9 === 4 && hash(i, 40) < 0.6) place(T.shaft, i, (hash(i, 41) - 0.5) * 16, 0, 0.3, 1, null, shaft);
-        if (li % 10 === 2 && hash(i, 42) < 0.5) {
-          const side = hash(i, 43) < 0.5 ? -1 : 1;
-          place(T.people[(hash(i, 44) * 6) | 0], i, side * (R + 2.2), 0.1, side > 0 ? -Math.PI / 2 : Math.PI / 2, 1);
-          place(T.people[(hash(i, 45) * 6) | 0], i, side * (R + 2.9), 0.1, side > 0 ? -Math.PI / 2 : Math.PI / 2, 1);
-        }
       } else { // costa
         if (li % 2 === 0) place(T.wall, i, -(R + 0.8), 0.16, 0, 1);
-        if (hash(i, 50) < 0.12) place(T.umbrellaPine, i, R + 6 + hash(i, 51) * 10, 1.0 + hash(i, 52), hash(i, 53) * 6, 0.8 + hash(i, 54) * 0.5);
+        if (hash(i, 50) < 0.12) place(T.umbrellaPine, i, R + 6 + hash(i, 51) * 10, 1.0 + hash(i, 52), hash(i, 53) * 6, 0.8 + hash(i, 54) * 0.5, null, null, 0.85 + hash(i, 67) * 0.4);
         if (hash(i, 55) < 0.08) place(T.pine, i, R + 9 + hash(i, 56) * 14, 2 + hash(i, 57) * 3, 0, 0.8 + hash(i, 58) * 0.6);
         if (li % 25 === 8 && hash(i, 59) < 0.6) place(T.houses[(hash(i, 60) * T.houses.length) | 0], i, R + 8, 0.6, 0, 1);
-        if (hash(i, 61) < 0.15) place(T.bush, i, R + 4.5 + hash(i, 62) * 4, 0.6, 0, 0.7 + hash(i, 63) * 0.6);
+        if (hash(i, 61) < 0.15) place(T.bush, i, R + 4.5 + hash(i, 62) * 4, 0.6, hash(i, 68) * 6, 0.7 + hash(i, 63) * 0.6, null, null, 0.7 + hash(i, 69) * 0.6);
         if (li % 4 === 2 && hash(i, 64) < 0.5) {
           place(T.hay, i, R + 0.9, 0.16, 0, 1);
-          if (hash(i, 65) < 0.6) place(T.people[(hash(i, 66) * 6) | 0], i, R + 2.4, 0.16, -Math.PI / 2, 1);
         }
         if (li === 12 && r(1) < 0.5) place(T.bunting, i, 0, 0, 0, 1);
       }

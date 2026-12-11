@@ -96,3 +96,111 @@ class SpeedLines {
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
+
+// Públic animat a les voreres: 4 malles instanciades (cossos, cames, caps, braços)
+// per a tothom, sense crear objectes per fotograma. Salta i mou els braços,
+// més fort quan l'andròmina passa a prop. Mai dins la carretera.
+class Crowd {
+  constructor(scene, n) {
+    this.n = n;
+    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    const mk = (geo, count) => {
+      const m = new THREE.InstancedMesh(geo, mat, count);
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      m.frustumCulled = false;
+      m.setColorAt(0, new THREE.Color());
+      scene.add(m);
+      return m;
+    };
+    this.bodies = mk(new THREE.BoxGeometry(0.45, 0.9, 0.3), n);
+    this.legs = mk(new THREE.BoxGeometry(0.42, 0.38, 0.28), n);
+    this.heads = mk(new THREE.IcosahedronGeometry(0.22, 1), n);
+    this.arms = mk(new THREE.BoxGeometry(0.1, 0.55, 0.1), n * 2);
+    const shirts = [0xe8423f, 0x3fb26b, 0xff8a2a, 0x2f7fd8, 0x9b59d0, 0xffcf3a, 0xff6fae, 0x2fb8a6];
+    const skins = [0xf7c9a0, 0xe0a77a, 0xc68642, 0x8d5524];
+    const pants = [0x3a3a50, 0x5a3a2a, 0x2a4a6a, 0x6a2a3a];
+    const col = new THREE.Color();
+    this.people = [];
+    for (let i = 0; i < n; i++) {
+      this.people.push({
+        s: 6 + i * 3.4 + hash(i, 77) * 1.6,
+        side: i % 2 ? 1 : -1,
+        lat: 2.0 + hash(i, 78) * 1.3,
+        phase: hash(i, 79) * 6.28,
+        freq: 5 + hash(i, 80) * 3,
+        scale: 0.88 + hash(i, 81) * 0.28,
+        dens: hash(i, 82)
+      });
+      this.bodies.setColorAt(i, col.set(shirts[i % shirts.length]));
+      this.legs.setColorAt(i, col.set(pants[i % pants.length]));
+      this.heads.setColorAt(i, col.set(skins[i % skins.length]));
+      this.arms.setColorAt(i * 2, col.set(shirts[i % shirts.length]));
+      this.arms.setColorAt(i * 2 + 1, col.set(shirts[i % shirts.length]));
+    }
+    for (const m of [this.bodies, this.legs, this.heads, this.arms]) if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    this.span = n * 3.4;
+    this.m = new THREE.Matrix4(); this.m2 = new THREE.Matrix4(); this.m3 = new THREE.Matrix4();
+    this.q = new THREE.Quaternion(); this.e = new THREE.Euler();
+    this.v = new THREE.Vector3(); this.sc = new THREE.Vector3();
+    this.p = {};
+    this.hide = new THREE.Matrix4().makeScale(0, 0, 0);
+  }
+  reset() { for (let i = 0; i < this.n; i++) this.people[i].s = 6 + i * 3.4 + hash(i, 77) * 1.6; }
+  // circuitAt(s) -> 'costa'|'bosc'|'festa'; goal: distància de meta (més públic)
+  update(t, playerS, circuitAt, goal) {
+    const R = TUNING.roadHalf;
+    for (let i = 0; i < this.n; i++) {
+      const p = this.people[i];
+      while (p.s < playerS - 14) p.s += this.span;
+      while (p.s > playerS - 14 + this.span) p.s -= this.span;
+      const circ = circuitAt(p.s);
+      // Densitat per circuit; sortida i meta sempre plenes de gent
+      let dens = circ === 'festa' ? 1 : circ === 'costa' ? 0.62 : 0.4;
+      if (p.s < 45 || Math.abs(p.s - goal) < 45) dens = 1;
+      if (p.dens > dens) {
+        this.bodies.setMatrixAt(i, this.hide); this.legs.setMatrixAt(i, this.hide);
+        this.heads.setMatrixAt(i, this.hide);
+        this.arms.setMatrixAt(i * 2, this.hide); this.arms.setMatrixAt(i * 2 + 1, this.hide);
+        continue;
+      }
+      // A la costa el costat esquerre és penya-segat: tothom al dret
+      const side = circ === 'costa' && p.s >= 45 ? 1 : p.side;
+      const lat = side * (R + p.lat + (circ === 'bosc' ? 0.8 : 0));
+      const w = Road.world(p.s, lat, circ === 'bosc' ? 0.05 : 0.16, this.p);
+      const near = clamp(1 - Math.abs(p.s - playerS) / 28, 0, 1);
+      const amp = 0.05 + near * (circ === 'festa' ? 0.3 : 0.2);
+      const jump = Math.abs(Math.sin(t * p.freq + p.phase)) * amp;
+      const rotY = -w.h + (side > 0 ? -Math.PI / 2 : Math.PI / 2);
+      const s = p.scale;
+      const part = (mesh, idx, y) => {
+        this.e.set(0, rotY, Math.sin(t * p.freq + p.phase) * 0.06 * (0.4 + near));
+        this.q.setFromEuler(this.e);
+        this.v.set(w.x, w.y + y * s + jump, w.z);
+        this.sc.set(s, s, s);
+        this.m.compose(this.v, this.q, this.sc);
+        mesh.setMatrixAt(idx, this.m);
+      };
+      part(this.legs, i, 0.19);
+      part(this.bodies, i, 0.82);
+      part(this.heads, i, 1.5);
+      // Braços enlaire saludant: espatlla -> gir -> mig braç
+      for (let a = 0; a < 2; a++) {
+        const dir = a ? 1 : -1;
+        const wave = 0.75 + Math.sin(t * (p.freq + 1.5) + p.phase + a * 2.4) * (0.18 + near * 0.4);
+        this.e.set(0, rotY, 0); this.q.setFromEuler(this.e);
+        this.v.set(w.x, w.y + jump, w.z); this.sc.set(s, s, s);
+        this.m.compose(this.v, this.q, this.sc);
+        this.m2.makeTranslation(dir * 0.3, 1.18, 0);
+        this.m3.makeRotationZ(-dir * wave);
+        this.m.multiply(this.m2).multiply(this.m3);
+        this.m2.makeTranslation(0, 0.27, 0);
+        this.m.multiply(this.m2);
+        this.arms.setMatrixAt(i * 2 + a, this.m);
+      }
+    }
+    this.bodies.instanceMatrix.needsUpdate = true;
+    this.legs.instanceMatrix.needsUpdate = true;
+    this.heads.instanceMatrix.needsUpdate = true;
+    this.arms.instanceMatrix.needsUpdate = true;
+  }
+}
