@@ -115,7 +115,10 @@ body[data-screen=race] #touchZone{display:block}
 .box{background:rgba(42,26,18,.62);border-radius:12px;padding:6px 10px;font-weight:900;text-shadow:0 1px 0 #000}
 .lefthud{display:grid;gap:6px;justify-items:start}
 .intwrap{width:min(220px,38vw)}
-.intwrap small{display:block;font-size:11px;letter-spacing:.5px;opacity:.9}
+.intwrap small{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;letter-spacing:.5px;opacity:.95}
+.intwrap small b{font-size:15px}
+.intwrap.crit{box-shadow:0 0 0 2px var(--red);animation:intcrit .45s infinite alternate}
+@keyframes intcrit{to{background:rgba(150,25,25,.85)}}
 .intbar{height:12px;background:rgba(255,255,255,.18);border-radius:8px;overflow:hidden}
 #hInt{height:100%;width:100%;background:linear-gradient(90deg,#5dff9a,#3fb26b);transition:width .2s;border-radius:8px}
 #hInt.warn{background:linear-gradient(90deg,#ffcf3a,#ff8a2a)}#hInt.crit{background:#e8423f;animation:blink .5s infinite alternate}
@@ -137,9 +140,14 @@ body[data-screen=race] #touchZone{display:block}
 #hMult{color:var(--sun);font:22px 'Lilita One',sans-serif}
 #hGhost{font-size:12px}#hGhost.ahead{color:#5dff9a}#hGhost.behind{color:#ffb0a0}
 .iconbtn{pointer-events:auto;border:0;background:rgba(42,26,18,.62);border-radius:10px;min-width:44px;min-height:44px;font-weight:900}
-.pad{position:absolute;bottom:calc(16px + var(--sab));width:min(110px,24vw);height:min(110px,24vw);border-radius:50%;border:3px solid rgba(255,255,255,.35);background:rgba(42,26,18,.25);
- display:grid;place-items:center;font:34px 'Lilita One',sans-serif;color:rgba(255,255,255,.8);transition:background .1s}
-.pad.on{background:rgba(255,207,58,.45)}
+.pad{position:absolute;bottom:calc(16px + var(--sab));width:min(110px,24vw);height:min(110px,24vw);border-radius:50%;border:3px solid rgba(255,255,255,.5);background:rgba(42,26,18,.38);
+ display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;font:40px 'Lilita One',sans-serif;color:rgba(255,255,255,.92);
+ text-shadow:0 2px 0 rgba(42,26,18,.8);transition:background .08s,transform .08s}
+.pad small{font:800 11px Nunito,sans-serif;letter-spacing:1px}
+.pad.on{background:rgba(255,207,58,.65);color:var(--ink);text-shadow:none;transform:scale(1.07)}
+#steerHint{position:absolute;left:50%;bottom:calc(104px + var(--sab));transform:translateX(-50%);white-space:nowrap;
+ background:rgba(42,26,18,.72);border-radius:99px;padding:7px 16px;font-weight:900;font-size:14px;opacity:0;transition:opacity .3s}
+#steerHint.on{opacity:1}
 #padL{left:calc(14px + var(--sal))}#padR{right:calc(14px + var(--sar))}
 #btnGadget{pointer-events:auto;position:absolute;left:50%;bottom:calc(16px + var(--sab));transform:translateX(-50%);width:min(150px,34vw);min-height:74px;border:0;border-radius:18px;
  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;z-index:6;
@@ -148,11 +156,12 @@ body[data-screen=race] #touchZone{display:block}
 #btnGadget[data-state=active]{background:#5dff9a;animation:pulse .4s infinite alternate}
 #btnGadget[data-state=cool]{color:#fff4dd}
 #btnGadget[data-state=none]{opacity:.55;background:rgba(120,90,60,.85);color:#fff4dd}
+#btnGadget.pressed{transform:translateX(-50%) scale(.94);box-shadow:0 2px 0 #5a3416}
 #toasts{position:fixed;left:50%;top:30%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;z-index:8;pointer-events:none;width:92vw}
 .toast{font:20px 'Lilita One',sans-serif;color:var(--c);-webkit-text-stroke:1px #2a1a12;text-shadow:0 2px 0 #2a1a12;animation:toast 1.7s ease forwards;text-align:center}
 .toast.big{font-size:28px;animation-duration:2.6s}
 #warnChip{position:absolute;left:50%;bottom:calc(150px + var(--sab));transform:translate(-50%,10px);opacity:0;transition:opacity .2s,transform .2s;
- font:20px 'Lilita One',sans-serif;color:var(--c);-webkit-text-stroke:1px #2a1a12;text-shadow:0 2px 0 #2a1a12;background:rgba(42,26,18,.55);padding:6px 16px;border-radius:99px;white-space:nowrap}
+ font:20px 'Lilita One',sans-serif;color:var(--c);-webkit-text-stroke:1px #2a1a12;text-shadow:0 2px 0 #2a1a12;background:rgba(42,26,18,.55);padding:6px 16px;border-radius:99px;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
 #warnChip.on{opacity:1;transform:translate(-50%,0);animation:pulse .5s infinite alternate}
 #tutHint{position:fixed;left:50%;top:calc(96px + var(--sat));transform:translate(-50%,-20px);opacity:0;transition:.35s;z-index:7;pointer-events:none;
  background:var(--cream);color:var(--ink);font-weight:900;padding:10px 16px;border-radius:12px;box-shadow:0 6px 0 #a76a33;max-width:min(520px,90vw);text-align:center}
@@ -190,19 +199,49 @@ body[data-screen=race] #touchZone{display:block}
 @keyframes fall{to{transform:translate(var(--dx),110vh) rotate(var(--r))}}
 @media (prefers-reduced-motion:reduce){.toast,#countdown.pop,#confetti i{animation-duration:.01s}}
 
-/* Vertical: panell del taller a baix */
+/* Vertical: panell del taller a baix i HUD compacte que no tapi la baixada */
 @media (max-aspect-ratio:1/1){
- #workshop .panel{left:calc(8px + var(--sal));right:calc(8px + var(--sar));top:auto;width:auto;height:58vh;bottom:calc(8px + var(--sab))}
+ #workshop .panel{left:calc(8px + var(--sal));right:calc(8px + var(--sar));top:auto;width:auto;height:min(64vh,64dvh);bottom:calc(8px + var(--sab))}
  .wsTitle{display:none}
- .top{grid-template-columns:1fr 1fr}.top .center{grid-column:1/-1;grid-row:1}
- #tutHint{top:calc(200px + var(--sat))}#toasts{top:38%}
+ #equipName{display:none}
+ #stats{grid-template-columns:1fr 1fr 1fr;gap:8px}
+ .stat{grid-template-columns:1fr auto}
+ .stat .bar{grid-column:1/-1;order:3}
+ #partList{min-height:0}
+ .pfoot{flex:none}
+ .top{grid-template-columns:1fr 1fr;gap:6px}
+ .top .center{grid-column:1/-1;grid-row:1}
+ #hDist{font-size:32px}
+ #hProg{width:min(420px,88vw);margin-top:3px}
+ #hMedal{font-size:12px;margin-top:3px}
+ .box{padding:5px 8px}
+ .intwrap{width:min(180px,44vw)}
+ .iconbtn{min-width:42px;min-height:42px}
+ #tutHint{top:calc(196px + var(--sat))}#toasts{top:40%}
  .signs .row{flex-direction:column;align-items:center}
+ #btnEntrenament{min-width:min(300px,86vw)}
+ .pad{width:min(96px,25vw);height:min(96px,25vw)}
+ #btnGadget{width:min(140px,36vw);min-height:68px}
+ #steerHint{bottom:calc(96px + var(--sab));font-size:13px}
+ #warnChip{bottom:calc(140px + var(--sab));font-size:17px}
 }
 @media (max-height:440px){
+ #menu{overflow-y:auto;gap:8px;padding-top:calc(10px + var(--sat));padding-bottom:calc(10px + var(--sab))}
  #workshop .panel{width:min(380px,52vw)}
- .phead h2{font-size:20px}.tabs button{min-height:38px}#btnGo{min-height:48px}
+ #equipName{display:none}
+ .phead{padding:6px 10px}.phead h2{font-size:20px}.tabs button{min-height:38px}
+ #stats{padding:4px 12px}.stat{font-size:12px}
+ #partList{min-height:0}
+ .pfoot{flex:none;padding:8px 10px}
+ #btnGo{min-height:48px}
  .sign{min-height:44px;padding:8px 22px}
  .title .l1{font-size:clamp(34px,8vh,64px)}.title .l2{font-size:clamp(28px,7vh,52px)}
+ #hDist{font-size:34px}
+ #hProg{margin-top:3px}#hMedal{margin-top:3px}
+ .pad{width:78px;height:78px;font-size:30px;bottom:calc(10px + var(--sab))}
+ #btnGadget{min-height:60px;bottom:calc(10px + var(--sab))}
+ #steerHint{bottom:calc(82px + var(--sab))}
+ #warnChip{bottom:calc(118px + var(--sab));font-size:17px}
  #toasts{top:26%}#tutHint{top:calc(70px + var(--sat))}
 }
 </style>
@@ -224,6 +263,7 @@ body[data-screen=race] #touchZone{display:block}
   <div class="menuinfo">
     <span class="pill"><span class="bolt"></span><span id="menuBolts">0</span> cargols</span>
     <span class="pill" id="menuMode">Carretera de Costa</span>
+    <span class="pill" id="menuVersion">v0.6</span>
     <button class="btnMute">So: sí</button>
   </div>
 </section>
@@ -252,7 +292,7 @@ body[data-screen=race] #touchZone{display:block}
 <section id="hud" hidden>
   <div class="top">
     <div class="lefthud">
-      <div class="box intwrap"><small>INTEGRITAT</small><div class="intbar"><div id="hInt"></div></div></div>
+      <div class="box intwrap" id="hIntWrap"><small>INTEGRITAT <b id="hIntNum">100</b></small><div class="intbar"><div id="hInt"></div></div></div>
       <div class="box" id="hGhost" hidden></div>
     </div>
     <div class="center"><div id="hDist">0 m</div><div class="box" style="display:inline-block;margin-top:4px"><span id="hSpeed">0 km/h</span></div><div id="hProg"><div class="track"><i id="hProgFill"></i><b class="mk m0"></b><b class="mk m1"></b><b class="mk m2"></b><b class="mk rec" title="Rècord"></b></div><span id="hMedal"></span></div></div>
@@ -262,8 +302,9 @@ body[data-screen=race] #touchZone{display:block}
       <div class="box"><span id="hScore">0</span> pts <span id="hMult"></span></div>
     </div>
   </div>
-  <div class="pad" id="padL" aria-hidden="true">‹</div>
-  <div class="pad" id="padR" aria-hidden="true">›</div>
+  <div class="pad" id="padL" aria-hidden="true">‹<small>GIRA</small></div>
+  <div class="pad" id="padR" aria-hidden="true">›<small>GIRA</small></div>
+  <div id="steerHint">Toca l'esquerra o la dreta per girar</div>
   <div id="warnChip" aria-live="polite"></div>
   <button id="btnGadget" data-state="ready"><b>Gadget</b><small></small></button>
 </section>

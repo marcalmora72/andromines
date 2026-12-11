@@ -17,19 +17,32 @@ const Input = {
       const side = e.clientX < innerWidth / 2 ? 'L' : 'R';
       this.touches.set(e.pointerId, side);
     };
-    zone.addEventListener('pointerdown', (e) => { e.preventDefault(); set(e); Sfx.init(); try { zone.setPointerCapture(e.pointerId); } catch (err) {} });
+    zone.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      // La franja superior és del HUD (pausa/so): tocar-hi no ha de girar
+      if (e.clientY < 84) return;
+      set(e); Sfx.init(); try { zone.setPointerCapture(e.pointerId); } catch (err) {}
+    });
     zone.addEventListener('pointermove', (e) => { if (this.touches.has(e.pointerId)) set(e); });
     const up = (e) => this.touches.delete(e.pointerId);
     zone.addEventListener('pointerup', up); zone.addEventListener('pointercancel', up); zone.addEventListener('lostpointercapture', up);
-    $('btnGadget').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.gadgetEdge = true; });
+    const gb = $('btnGadget');
+    gb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.gadgetEdge = true; gb.classList.add('pressed'); });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) gb.addEventListener(ev, () => gb.classList.remove('pressed'));
     addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('gesturestart', (e) => e.preventDefault());
     document.addEventListener('dblclick', (e) => e.preventDefault());
   },
   read() {
     let L = this.keys.KeyA || this.keys.ArrowLeft, R = this.keys.KeyD || this.keys.ArrowRight;
-    for (const s of this.touches.values()) { if (s === 'L') L = true; else R = true; }
-    const g = this.gadgetEdge; this.gadgetEdge = false;
+    // Amb dos dits, mana l'últim que ha tocat (abans es cancel·laven i no girava)
+    let lastSide = null;
+    for (const s of this.touches.values()) lastSide = s;
+    if (lastSide === 'L') { L = true; R = false; } else if (lastSide === 'R') { R = true; L = false; }
+    // El gadget premut durant el compte enrere no es perd: surt al «JA!»
+    const inCountdown = typeof Race !== 'undefined' && Race.active && Race.countdown > 0;
+    const g = inCountdown ? false : this.gadgetEdge;
+    if (!inCountdown) this.gadgetEdge = false;
     const out = { left: !!L, right: !!R, gadget: g };
     $('padL').classList.toggle('on', out.left); $('padR').classList.toggle('on', out.right);
     return out;
@@ -75,6 +88,7 @@ const App = {
   pause(on) {
     if (this.state !== 'race' || !Race.active || Race.over) on = false;
     this.paused = on;
+    if (on) { Input.touches.clear(); Input.keys = {}; }
     $('pause').hidden = !on;
     if (on) Sfx.silenceRun();
   },

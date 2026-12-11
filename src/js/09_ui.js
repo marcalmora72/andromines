@@ -124,6 +124,10 @@ const UI = {
     const bar = $('hInt');
     bar.style.width = (ip * 100).toFixed(1) + '%';
     bar.className = ip < 0.25 ? 'crit' : ip < 0.5 ? 'warn' : '';
+    $('hIntNum').textContent = Math.ceil(r.integrity);
+    $('hIntWrap').classList.toggle('crit', ip < 0.25);
+    // Pista de gir només als primers metres (i només amb pantalla tàctil)
+    $('steerHint').classList.toggle('on', r.s < 30 && matchMedia('(pointer:coarse)').matches);
     const m = r.mult();
     $('hMult').textContent = m > 1 ? '×' + m : '';
     // Propera medalla
